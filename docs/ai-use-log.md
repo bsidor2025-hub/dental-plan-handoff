@@ -14,7 +14,6 @@ Development assistant: Claude (Claude Code). The Assignment 1 and 2 logs are in 
 | 2026-12-06 | Drafted the 20 synthetic dictations and answer keys | _Pending my review of every answer key_ |
 | 2026-12-06 | Built the screens; found and fixed three defects from the first screen check (unknown tooth showed X-ray "missing", initial status logged wrong, quote missed the word "tooth") | _Pending my review_ |
 | 2026-12-06 | Declined to tune the offline extractor to pass eval case D17, because that would fit the test set; reported it as a limitation instead | _Pending_ |
-
 | 2026-12-06 | I pointed out that typed capture misses the point of the project (hygienist mistyping). The AI added the Dictate button, raw-transcript storage, the speech/edited/typed marking, and the blocking note with highlighted changes | _Pending my review_ |
 | 2026-12-06 | Added 4 speech-style evaluation cases (D21–D24), answer keys written before running | _Pending my review_ |
 | 2026-12-06 | I pointed out that the app made the dentist click Confirm, but in the practice the dentist approves verbally and the hygienist marks the plan reviewed. I asked for that workflow, for dentist corrections to still be possible, and for a change log of the draft. The AI changed the permissions, added the authorizing-dentist choice, made dentist corrections go straight to the front desk, and added the per-plan change history | _Pending my review_ |
