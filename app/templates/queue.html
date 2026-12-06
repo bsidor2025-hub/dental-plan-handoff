@@ -1,19 +1,19 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Coordinator queue</h1>
-<p class="muted">Confirmed plans arrive here exactly as the dentist confirmed them. Teeth and procedures are locked; add prices only.</p>
+<p class="muted">Reviewed plans arrive here exactly as they were reviewed with the dentist. Teeth and procedures are locked; add prices only.</p>
 {% for p, items in plans %}
 <section class="card {% if p.status == Status.DELIVERY_FAILED %}failed{% endif %}">
   <div class="row-between">
     <h2>Plan #{{ p.id }} v{{ p.version }} · {{ p.patient_name }}</h2>
     <span class="status s-{{ p.status|replace(' ', '-')|lower }}">{{ p.status }}</span>
   </div>
-  {% if p.superseded_by %}<div class="banner warn">Being corrected: replaced by a new version that the dentist must confirm. Do not present this version to the patient.</div>{% endif %}
+  {% if p.superseded_by %}<div class="banner warn">Being corrected: replaced by a new version that must be reviewed again. Do not present this version to the patient.</div>{% endif %}
   {% if p.status == Status.DELIVERY_FAILED %}
     <div class="banner err">Delivery failed after {{ p.delivery_attempts }} attempts.
       <form method="post" action="/plans/{{ p.id }}/retry" class="inline"><button>Retry delivery</button></form></div>
   {% endif %}
-  <p class="small muted">Confirmed by {{ p.confirmed_by }} at {{ p.confirmed_at }}</p>
+  <p class="small muted">Marked reviewed by {{ NAMES.get(p.confirmed_by, p.confirmed_by) }}, authorized by {{ NAMES.get(p.authorized_by, p.authorized_by) }}, at {{ (p.confirmed_at or "")|replace("T", " ") }}</p>
   <table>
     <thead><tr><th>Tooth</th><th>Procedure</th><th>X-ray</th><th>Price</th></tr></thead>
     <tbody>{% for it in items %}

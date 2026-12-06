@@ -107,10 +107,10 @@ def test_claude_failures_become_errors_not_items():
         assert r.items == [] and r.error
 
 
-def test_failed_extraction_needs_dentist_and_cannot_confirm_empty(svc, hygienist, dentist):
+def test_failed_extraction_blocks_review_of_empty_plan(svc, hygienist, dentist):
     import pytest
     from app.plans import Blocked
     pid = svc.submit_dictation(hygienist, "P001", "V1", "Crown on 3.", ClaudeExtractor(client=FakeClient("bad")))
-    assert svc.plan(pid)["status"] == "Needs dentist attention"
+    assert svc.plan(pid)["status"] == "Needs review"
     with pytest.raises(Blocked):
-        svc.confirm(dentist, pid)   # an empty plan must not pass as "no treatment"
+        svc.mark_reviewed(dentist, pid)   # an empty plan must not pass as "no treatment"

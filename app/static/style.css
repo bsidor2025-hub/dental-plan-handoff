@@ -33,8 +33,8 @@ tr.flagged td { background:var(--flag); } tr.refused td { color:var(--err); }
 .transcript { font-size:17px; line-height:1.7; white-space:pre-wrap; }
 mark { background:#d6ecf5; padding:1px 2px; border-radius:3px; } mark sup { color:var(--brand); font-weight:700; margin-left:1px; }
 .status { font-size:13px; padding:3px 9px; border-radius:12px; background:#eceff3; white-space:nowrap; } .status.big { font-size:15px; padding:6px 14px; }
-.s-draft { background:#e7f0ff; color:#1f4fa3; } .s-needs-dentist-attention { background:var(--flag); color:var(--warn); }
-.s-confirmed { background:#e3f4ea; color:var(--ok); } .s-delivered { background:var(--ok); color:#fff; } .s-delivery-failed { background:var(--err); color:#fff; }
+.s-draft { background:#e7f0ff; color:#1f4fa3; } .s-needs-review { background:var(--flag); color:var(--warn); }
+.s-reviewed { background:#e3f4ea; color:var(--ok); } .s-delivered { background:var(--ok); color:#fff; } .s-delivery-failed { background:var(--err); color:#fff; }
 .x { font-size:13px; padding:2px 7px; border-radius:10px; background:#eceff3; } .x-missing, .x-check-not-done { background:#fde2e0; color:var(--err); font-weight:600; }
 .x-on-file { background:#e3f4ea; color:var(--ok); } .x-deferred { background:var(--flag); color:var(--warn); }
 .banner { padding:10px 14px; border-radius:6px; margin:10px 0; } .banner.ok { background:#e3f4ea; color:var(--ok); }
@@ -47,3 +47,8 @@ mark { background:#d6ecf5; padding:1px 2px; border-radius:3px; } mark sup { colo
 .c-speech { background:#e3f4ea; color:var(--ok); } .c-edited { background:var(--flag); color:#6b4a00; } .c-typed { background:#eceff3; color:var(--ink); }
 .capture summary { cursor:pointer; margin-top:4px; }
 .diff { font-size:15px; margin:6px 0; } .diff del { background:#fde2e0; color:var(--err); } .diff ins { background:#d6f0de; color:var(--ok); text-decoration:none; font-weight:700; }
+.changes del { color: #a32d2d; text-decoration: line-through; }
+.changes ins, table.audit ins { color: #1d6b3a; text-decoration: none; font-weight: 600; }
+table.audit del { color: #a32d2d; }
+.nowrap { white-space: nowrap; }
+.changes td:nth-child(4), .changes td:nth-child(5) { min-width: 150px; }

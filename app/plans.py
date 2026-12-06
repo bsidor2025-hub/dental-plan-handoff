@@ -1,7 +1,8 @@
 """C5 plan record: status rules, roles, lock and versioning. Every action is written to C8.
 
 Controls enforced here:
-  K3  only a dentist confirms, and never with open flags or unresolved X-ray alerts
+  K3  a plan is marked reviewed only by the dentist, or by the hygienist naming the dentist who
+      authorized it verbally; never with open flags or unresolved X-ray alerts
   K4  clinical fields lock on confirmation; a correction creates a new version
   K5  role-based permissions; refused actions are logged
   K6  append-only audit log with rule and model versions
@@ -13,15 +14,17 @@ from pathlib import Path
 
 from .adapter import MockPracticeAdapter, QueueUnavailable
 from .extraction import Extractor, verify
-from .models import EDITABLE, LOCKED, SYSTEM, XRAY_BLOCKING, Role, Status, User, Xray
+from .models import DEMO_USERS, EDITABLE, LOCKED, SYSTEM, XRAY_BLOCKING, Role, Status, User, Xray
 from .vocab import FULL_MOUTH, PROCEDURES
 from .xray_rules import RulesUnavailable, XrayRules, check_item
 
+# The practice's real workflow: the hygienist goes over the draft with the dentist while the plan is
+# presented to the patient, then marks it reviewed on the dentist's verbal authorization.
+CLINICAL = {"submit_dictation", "edit_item", "add_item", "remove_item", "approve_item", "mark_wrong",
+            "clear_note", "defer_xray", "record_xray", "recheck_xrays", "mark_reviewed", "reopen"}
 PERMISSIONS: dict[Role, set[str]] = {
-    Role.DENTIST: {"submit_dictation", "edit_item", "add_item", "remove_item", "approve_item",
-                   "mark_wrong", "clear_note", "defer_xray", "record_xray", "recheck_xrays",
-                   "confirm", "reopen"},
-    Role.HYGIENIST: {"submit_dictation", "edit_item", "add_item", "record_xray", "recheck_xrays", "reopen"},
+    Role.DENTIST: set(CLINICAL),
+    Role.HYGIENIST: set(CLINICAL),
     Role.COORDINATOR: {"set_price", "retry_delivery"},
     Role.INSURANCE: set(),
     Role.SYSTEM: set(),
@@ -39,7 +42,7 @@ class Refused(Exception):
 
 
 class Blocked(Exception):
-    """Confirmation is not allowed yet; `reasons` lists what is still open."""
+    """The plan cannot be marked reviewed yet; `reasons` lists what is still open."""
 
     def __init__(self, reasons: list[str]):
         super().__init__("; ".join(reasons))
@@ -48,6 +51,19 @@ class Blocked(Exception):
 
 def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
+
+
+def _line(tooth, procedure) -> str:
+    """How a plan line reads in the change history, e.g. 'crown, tooth 14'."""
+    if procedure is None:
+        return "procedure ?, tooth ?" if tooth is None else f"procedure ?, tooth {tooth}"
+    if procedure in FULL_MOUTH:
+        return procedure
+    return f"{procedure}, tooth {tooth if tooth is not None else '?'}"
+
+
+def dentists() -> list[User]:
+    return [u for u in DEMO_USERS.values() if u.role == Role.DENTIST]
 
 
 class PlanService:
@@ -90,7 +106,7 @@ class PlanService:
         ).fetchall()
 
     def open_issues(self, plan_id: int) -> list[str]:
-        """Everything that stops the dentist from confirming this plan."""
+        """Everything that stops this plan from being marked reviewed."""
         p = self.plan(plan_id)
         reasons = []
         if p["note"]:
@@ -106,7 +122,9 @@ class PlanService:
 
     # ---------- audit (C8) ----------
     def _log(self, user: User, action: str, plan_id: int | None, outcome: str = "ok",
-             from_status: str | None = None, to_status: str | None = None, detail: str = "") -> None:
+             from_status: str | None = None, to_status: str | None = None, detail: str = "",
+             before: str | None = None, after: str | None = None) -> None:
+        """One append-only row: who, when, what, and for changes to the plan the value before and after."""
         rv = mv = None
         if plan_id is not None:
             p = self.conn.execute("SELECT rules_version, model_version FROM plans WHERE id=?", (plan_id,)).fetchone()
@@ -114,8 +132,9 @@ class PlanService:
                 rv, mv = p["rules_version"], p["model_version"]
         self.conn.execute(
             "INSERT INTO audit (ts, username, role, action, outcome, plan_id, from_status, to_status, detail,"
-            " rules_version, model_version) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            (_now(), user.username, user.role.value, action, outcome, plan_id, from_status, to_status, detail, rv, mv),
+            " before_value, after_value, rules_version, model_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (_now(), user.username, user.role.value, action, outcome, plan_id, from_status, to_status, detail,
+             before, after, rv, mv),
         )
 
     # ---------- guards (K3, K4, K5) ----------
@@ -148,17 +167,18 @@ class PlanService:
             it["flag"] or it["procedure"] is None or (it["tooth"] is None and it["procedure"] not in FULL_MOUTH)
             for it in self.items(plan_id)
         )
-        return Status.NEEDS_ATTENTION if open_ else Status.DRAFT
+        return Status.NEEDS_REVIEW if open_ else Status.DRAFT
 
     def _recompute(self, user: User, plan_id: int, action: str) -> None:
-        """Draft when nothing is open, Needs dentist attention otherwise. Editable plans only."""
+        """Draft when nothing is open, Needs review otherwise. Editable plans only."""
         p = self.plan(plan_id)
         if Status(p["status"]) not in EDITABLE:
             return
         new = self._status_for(plan_id)
         if new != p["status"]:
             self.conn.execute("UPDATE plans SET status=? WHERE id=?", (new.value, plan_id))
-            self._log(user, f"status after {action}", plan_id, from_status=p["status"], to_status=new.value)
+            self._log(user, f"status after {action}", plan_id, from_status=p["status"], to_status=new.value,
+                      before=p["status"], after=new.value)
 
     # ---------- X-ray check (C4) ----------
     def _load_rules(self) -> XrayRules | None:
@@ -208,8 +228,8 @@ class PlanService:
         items = verify(text, result.items)
         notes = []
         if method == CAPTURE_EDITED:
-            notes.append(f"The dictation was edited by {user.username} after speech capture. Compare the highlighted "
-                         "changes with what you said, then clear this note.")
+            notes.append(f"The dictation was edited by {user.username} after speech capture. Check the highlighted "
+                         "changes with the dentist, then clear this note.")
         if result.error:
             notes.append(f"AI extraction failed ({result.error}). Enter the plan lines by hand and check them "
                          "against the dictation.")
@@ -231,8 +251,17 @@ class PlanService:
         flagged = sum(1 for c in items if c.flag)
         self._log(user, "plan created from dictation", plan_id, to_status=initial.value,
                   detail=f"captured: {method}; {len(items)} lines, {flagged} flagged, {result.seconds:.2f}s"
-                         + (f"; extraction error: {result.error}" if result.error else ""))
+                         + (f"; extraction error: {result.error}" if result.error else ""),
+                  after=initial.value)
+        for n, c in enumerate(items, 1):
+            self._log(SYSTEM, "AI drafted line", plan_id, detail=f"line {n}" + (f"; flagged: {c.flag}" if c.flag else ""),
+                      before="", after=_line(c.tooth, c.procedure))
         return plan_id
+
+    def _number(self, item: sqlite3.Row) -> int:
+        """The line number the user sees on the review screen."""
+        ids = [it["id"] for it in self.items(item["plan_id"])]
+        return ids.index(item["id"]) + 1 if item["id"] in ids else 0
 
     # ---------- review actions (C6) ----------
     def edit_item(self, user: User, item_id: int, tooth: int | None, procedure: str) -> None:
@@ -241,11 +270,12 @@ class PlanService:
         self._require_editable(user, "edit_item", it["plan_id"])
         self._check_values(tooth, procedure)
         tooth = None if procedure in FULL_MOUTH else tooth
-        flag = None if user.role == Role.DENTIST else "Changed by hygienist: needs dentist approval"
-        self.conn.execute("UPDATE items SET tooth=?, procedure=?, origin=?, flag=? WHERE id=?",
-                          (tooth, procedure, user.role.value, flag, item_id))
+        # Editing the line during the review with the dentist resolves its flag; the history keeps both.
+        self.conn.execute("UPDATE items SET tooth=?, procedure=?, origin=?, flag=NULL WHERE id=?",
+                          (tooth, procedure, user.role.value, item_id))
         self._log(user, "edit line", it["plan_id"],
-                  detail=f"line {it['id']}: {it['procedure']} #{it['tooth']} -> {procedure} #{tooth}")
+                  detail=f"line {self._number(it)}" + (f"; resolved flag: {it['flag']}" if it["flag"] else ""),
+                  before=_line(it["tooth"], it["procedure"]), after=_line(tooth, procedure))
         self._check_xrays(it["plan_id"])
         self._recompute(user, it["plan_id"], "edit")
 
@@ -254,12 +284,12 @@ class PlanService:
         self._require_editable(user, "add_item", plan_id)
         self._check_values(tooth, procedure)
         tooth = None if procedure in FULL_MOUTH else tooth
-        flag = None if user.role == Role.DENTIST else "Added by hygienist: needs dentist approval"
         pos = len(self.items(plan_id))
         self.conn.execute(
-            "INSERT INTO items (plan_id, position, tooth, procedure, origin, flag, xray_status) VALUES (?,?,?,?,?,?,?)",
-            (plan_id, pos, tooth, procedure, user.role.value, flag, Xray.NOT_DONE.value))
-        self._log(user, "add line", plan_id, detail=f"{procedure} #{tooth}")
+            "INSERT INTO items (plan_id, position, tooth, procedure, origin, xray_status) VALUES (?,?,?,?,?,?)",
+            (plan_id, pos, tooth, procedure, user.role.value, Xray.NOT_DONE.value))
+        self._log(user, "add line", plan_id, detail=f"line {len(self.items(plan_id))}", before="",
+                  after=_line(tooth, procedure))
         self._check_xrays(plan_id)
         self._recompute(user, plan_id, "add")
 
@@ -267,8 +297,10 @@ class PlanService:
         it = self.item(item_id)
         self._require(user, "remove_item", it["plan_id"])
         self._require_editable(user, "remove_item", it["plan_id"])
+        number = self._number(it)
         self.conn.execute("DELETE FROM items WHERE id=?", (item_id,))
-        self._log(user, "remove line", it["plan_id"], detail=f"{it['procedure']} #{it['tooth']} (origin {it['origin']})")
+        self._log(user, "remove line", it["plan_id"], detail=f"line {number} (origin {it['origin']})",
+                  before=_line(it["tooth"], it["procedure"]), after="removed")
         self._recompute(user, it["plan_id"], "remove")
 
     def approve_item(self, user: User, item_id: int) -> None:
@@ -278,23 +310,25 @@ class PlanService:
         if it["procedure"] is None or (it["tooth"] is None and it["procedure"] not in FULL_MOUTH):
             raise ValueError("Fill in the tooth and procedure before approving this line.")
         self.conn.execute("UPDATE items SET flag=NULL WHERE id=?", (item_id,))
-        self._log(user, "approve line", it["plan_id"], detail=f"line {item_id}: cleared '{it['flag']}'")
+        self._log(user, "approve line", it["plan_id"], detail=f"line {self._number(it)}: {_line(it['tooth'], it['procedure'])}",
+                  before=f"flag: {it['flag']}" if it["flag"] else "no flag", after="approved")
         self._recompute(user, it["plan_id"], "approve")
 
     def mark_wrong(self, user: User, item_id: int, reason: str) -> None:
         it = self.item(item_id)
         self._require(user, "mark_wrong", it["plan_id"])
         self._require_editable(user, "mark_wrong", it["plan_id"])
-        reason = reason.strip() or "Marked wrong by dentist"
+        reason = reason.strip() or f"Marked wrong by {user.role.value}"
         self.conn.execute("UPDATE items SET flag=? WHERE id=?", (reason, item_id))
-        self._log(user, "mark line wrong", it["plan_id"], detail=f"line {item_id}: {reason}")
+        self._log(user, "mark line wrong", it["plan_id"], detail=f"line {self._number(it)}: {_line(it['tooth'], it['procedure'])}",
+                  before=f"flag: {it['flag']}" if it["flag"] else "no flag", after=f"flag: {reason}")
         self._recompute(user, it["plan_id"], "mark wrong")
 
     def clear_note(self, user: User, plan_id: int) -> None:
         self._require(user, "clear_note", plan_id)
         p = self._require_editable(user, "clear_note", plan_id)
         self.conn.execute("UPDATE plans SET note=NULL WHERE id=?", (plan_id,))
-        self._log(user, "clear plan note", plan_id, detail=p["note"] or "")
+        self._log(user, "clear plan note", plan_id, before=p["note"] or "", after="cleared")
         self._recompute(user, plan_id, "clear note")
 
     def defer_xray(self, user: User, item_id: int, reason: str) -> None:
@@ -307,7 +341,8 @@ class PlanService:
             raise ValueError("This line has no open X-ray alert.")
         self.conn.execute("UPDATE items SET xray_status=?, xray_note=? WHERE id=?",
                           (Xray.DEFERRED.value, reason.strip(), item_id))
-        self._log(user, "defer X-ray", it["plan_id"], detail=f"line {item_id}: {reason.strip()}")
+        self._log(user, "defer X-ray", it["plan_id"], detail=f"line {self._number(it)}: {_line(it['tooth'], it['procedure'])}",
+                  before=f"X-ray {it['xray_status']}", after=f"X-ray deferred: {reason.strip()}")
 
     def record_xray(self, user: User, item_id: int) -> None:
         """The hygienist took the missing X-ray; it goes into the (mock) inventory."""
@@ -319,7 +354,8 @@ class PlanService:
         p = self.plan(it["plan_id"])
         self.adapter.add_xray(p["patient_id"], it["xray_required"], it["tooth"] if it["procedure"] not in FULL_MOUTH else None,
                               self.today().isoformat())
-        self._log(user, "record X-ray taken", it["plan_id"], detail=f"{it['xray_required']} tooth {it['tooth']}")
+        self._log(user, "record X-ray taken", it["plan_id"], detail=f"line {self._number(it)}: {it['xray_required']}",
+                  before=f"X-ray {it['xray_status']}", after="X-ray taken today")
         self._check_xrays(it["plan_id"])
 
     def recheck_xrays(self, user: User, plan_id: int) -> None:
@@ -328,17 +364,31 @@ class PlanService:
         self._check_xrays(plan_id)
         self._log(user, "re-run X-ray check", plan_id)
 
-    # ---------- confirm (K3) and deliver (C7) ----------
-    def confirm(self, user: User, plan_id: int) -> None:
-        self._require(user, "confirm", plan_id)
-        p = self._require_editable(user, "confirm", plan_id)
+    # ---------- mark reviewed (K3) and deliver (C7) ----------
+    def mark_reviewed(self, user: User, plan_id: int, authorized_by: str | None = None) -> None:
+        """The plan was gone over with the dentist. A dentist authorizes it themself; a hygienist must
+        name the dentist who gave the verbal authorization. Locks the plan and sends it to the front desk."""
+        self._require(user, "mark_reviewed", plan_id)
+        p = self._require_editable(user, "mark_reviewed", plan_id)
+        if user.role == Role.DENTIST:
+            authorized_by = user.username
+        dentist = DEMO_USERS.get(authorized_by or "")
+        if dentist is None or dentist.role != Role.DENTIST:
+            self._log(user, "mark reviewed", plan_id, outcome="refused", detail="no authorizing dentist named")
+            raise Refused("Choose the dentist who authorized this plan.")
         reasons = self.open_issues(plan_id)
         if reasons:
-            self._log(user, "confirm", plan_id, outcome="refused", detail="; ".join(reasons))
+            self._log(user, "mark reviewed", plan_id, outcome="refused", detail="; ".join(reasons))
             raise Blocked(reasons)
-        self.conn.execute("UPDATE plans SET status=?, confirmed_by=?, confirmed_at=? WHERE id=?",
-                          (Status.CONFIRMED.value, user.username, _now(), plan_id))
-        self._log(user, "confirm and lock", plan_id, from_status=p["status"], to_status=Status.CONFIRMED.value)
+        self._lock_and_send(user, plan_id, p["status"], dentist)
+
+    def _lock_and_send(self, user: User, plan_id: int, from_status: str, dentist: User) -> None:
+        self.conn.execute("UPDATE plans SET status=?, confirmed_by=?, confirmed_at=?, authorized_by=? WHERE id=?",
+                          (Status.REVIEWED.value, user.username, _now(), dentist.username, plan_id))
+        how = "by the dentist" if user.username == dentist.username else f"on {dentist.name}'s verbal authorization"
+        self._log(user, "marked reviewed and locked", plan_id, from_status=from_status,
+                  to_status=Status.REVIEWED.value, detail=how, before=from_status,
+                  after=f"{Status.REVIEWED.value} (authorized by {dentist.name})")
         if self.items(plan_id):
             self.deliver(plan_id)
         else:
@@ -348,15 +398,15 @@ class PlanService:
         p = self.plan(plan_id)
         return {
             "plan_id": p["id"], "version": p["version"], "patient_id": p["patient_id"], "visit_id": p["visit_id"],
-            "confirmed_by": p["confirmed_by"], "confirmed_at": p["confirmed_at"],
+            "reviewed_by": p["confirmed_by"], "authorized_by": p["authorized_by"], "reviewed_at": p["confirmed_at"],
             "items": [{"tooth": it["tooth"], "procedure": it["procedure"], "xray": it["xray_status"],
                        "xray_note": it["xray_note"]} for it in self.items(plan_id)],
         }
 
     def deliver(self, plan_id: int) -> None:
         p = self.plan(plan_id)
-        if p["status"] not in (Status.CONFIRMED, Status.DELIVERY_FAILED) or p["superseded_by"] is not None:
-            raise Refused("Only the current confirmed version can be delivered.")
+        if p["status"] not in (Status.REVIEWED, Status.DELIVERY_FAILED) or p["superseded_by"] is not None:
+            raise Refused("Only the current reviewed version can be delivered.")
         payload = self.payload(plan_id)
         for attempt in range(1, MAX_DELIVERY_ATTEMPTS + 1):
             try:
@@ -386,38 +436,46 @@ class PlanService:
         it = self.item(item_id)
         self._require(user, "set_price", it["plan_id"])
         p = self.plan(it["plan_id"])
-        if p["status"] not in (Status.CONFIRMED, Status.DELIVERED) or p["superseded_by"] is not None:
+        if p["status"] not in (Status.REVIEWED, Status.DELIVERED) or p["superseded_by"] is not None:
             self._log(user, "set price", it["plan_id"], outcome="refused", detail=f"plan is {p['status']}")
-            raise Refused("Prices are added only to the current confirmed plan.")
+            raise Refused("Prices are added only to the current reviewed plan.")
         if price < 0:
             raise ValueError("Price cannot be negative.")
         self.conn.execute("UPDATE items SET price=? WHERE id=?", (price, item_id))
-        self._log(user, "set price", it["plan_id"], detail=f"line {item_id}: {price:.2f}")
+        self._log(user, "set price", it["plan_id"], detail=f"line {self._number(it)}: {_line(it['tooth'], it['procedure'])}",
+                  before="" if it["price"] is None else f"{it['price']:.2f}", after=f"{price:.2f}")
 
     # ---------- correction after the lock (K4) ----------
     def reopen(self, user: User, plan_id: int, reason: str, item_id: int | None = None,
                tooth: int | None = None, procedure: str | None = None) -> int:
+        """Correction after the plan was sent: a new version, the old one kept unchanged.
+        A dentist's line correction is their own authorization, so it goes to the front desk at once
+        (if nothing else is open). A hygienist's correction must be marked reviewed again."""
         self._require(user, "reopen", plan_id)
         p = self.plan(plan_id)
         if Status(p["status"]) not in LOCKED or p["superseded_by"] is not None:
             self._log(user, "reopen", plan_id, outcome="refused", detail=f"plan is {p['status']}")
-            raise Refused("Only the current confirmed version can be reopened.")
+            raise Refused("Only the current reviewed version can be corrected.")
         if not reason.strip():
-            raise ValueError("A reason is required to reopen a confirmed plan.")
+            raise ValueError("A reason is required to correct a reviewed plan.")
         if item_id is not None:
             self._check_values(tooth, procedure)
         cur = self.conn.execute(
             "INSERT INTO plans (group_id, version, patient_id, visit_id, source_id, status, note, rules_version,"
             " model_version, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
             (p["group_id"], p["version"] + 1, p["patient_id"], p["visit_id"], p["source_id"],
-             Status.NEEDS_ATTENTION.value, None if item_id else f"Reopened: {reason.strip()}",
+             Status.NEEDS_REVIEW.value, None if item_id else f"Reopened: {reason.strip()}",
              p["rules_version"], p["model_version"], _now()))
         new_id = cur.lastrowid
+        by_dentist = user.role == Role.DENTIST
+        old_line = None
         for it in self.items(plan_id):
             fields = dict(it)
             if it["id"] == item_id:
+                old_line = _line(it["tooth"], it["procedure"])
                 fields.update(tooth=None if procedure in FULL_MOUTH else tooth, procedure=procedure,
-                              origin=user.role.value, flag=f"Correction after confirmation: {reason.strip()}")
+                              origin=user.role.value,
+                              flag=None if by_dentist else f"Correction after review: {reason.strip()}")
             self.conn.execute(
                 "INSERT INTO items (plan_id, position, tooth, procedure, excerpt_start, excerpt_end, origin, flag,"
                 " xray_required, xray_status, xray_note, price) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -426,8 +484,15 @@ class PlanService:
                  fields["xray_status"], fields["xray_note"], fields["price"]))
         self.conn.execute("UPDATE plans SET superseded_by=? WHERE id=?", (new_id, plan_id))
         self._log(user, "reopen: old version kept", plan_id, detail=f"replaced by version {p['version'] + 1}: {reason}")
-        self._log(user, "reopen: new version", new_id, to_status=Status.NEEDS_ATTENTION.value, detail=reason)
+        self._log(user, "reopen: new version", new_id, to_status=Status.NEEDS_REVIEW.value, detail=reason,
+                  after=Status.NEEDS_REVIEW.value)
+        if old_line is not None:
+            self._log(user, "correct line", new_id, detail=reason.strip(), before=old_line,
+                      after=_line(None if procedure in FULL_MOUTH else tooth, procedure))
         self._check_xrays(new_id)
+        self._recompute(user, new_id, "correction")
+        if by_dentist and not self.open_issues(new_id):
+            self._lock_and_send(user, new_id, self.plan(new_id)["status"], user)
         return new_id
 
     # ---------- lists for screens ----------

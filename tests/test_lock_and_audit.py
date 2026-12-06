@@ -9,7 +9,7 @@ from app.plans import Refused
 
 def _confirmed(svc, ex, hygienist, dentist, text="Tooth 3 needs a filling."):
     pid = svc.submit_dictation(hygienist, "P001", "V1", text, ex)
-    svc.confirm(dentist, pid)
+    svc.mark_reviewed(dentist, pid)
     return pid
 
 
@@ -31,20 +31,37 @@ def test_correction_creates_new_version_and_keeps_old(svc, ex, hygienist, dentis
     old, cur = svc.plan(pid), svc.plan(new)
     assert old["superseded_by"] == new and old["status"] == Status.DELIVERED
     assert svc.item(item)["tooth"] == 3                       # version 1 unchanged
-    assert cur["version"] == 2 and cur["status"] == Status.NEEDS_ATTENTION
+    assert cur["version"] == 2 and cur["status"] == Status.NEEDS_REVIEW
     assert svc.items(new)[0]["tooth"] == 4
     with pytest.raises(Refused):                              # old version can't be reopened again
         svc.reopen(dentist, pid, "again")
     svc.approve_item(dentist, svc.items(new)[0]["id"])
-    svc.confirm(dentist, new)
+    svc.mark_reviewed(dentist, new)
     assert svc.plan(new)["status"] == Status.DELIVERED
     assert svc.adapter.received(new)["items"][0]["tooth"] == 4
 
 
-def test_even_dentist_correction_needs_reconfirmation(svc, ex, hygienist, dentist):
+def test_dentist_correction_goes_straight_to_front_desk(svc, ex, hygienist, dentist):
+    """The dentist's own change is their authorization: version 2 is sent without another review."""
     pid = _confirmed(svc, ex, hygienist, dentist)
     new = svc.reopen(dentist, pid, "wrong tooth", svc.items(pid)[0]["id"], 4, "filling")
-    assert svc.plan(new)["status"] == Status.NEEDS_ATTENTION
+    p = svc.plan(new)
+    assert p["status"] == Status.DELIVERED and p["authorized_by"] == "dr.patel"
+    assert svc.adapter.received(new)["items"][0]["tooth"] == 4
+    assert svc.plan(pid)["superseded_by"] == new                # version 1 kept, unchanged
+
+
+def test_dentist_correction_still_stops_on_open_xray_alert(svc, ex, hygienist, dentist):
+    pid = _confirmed(svc, ex, hygienist, dentist)
+    new = svc.reopen(dentist, pid, "it is a crown", svc.items(pid)[0]["id"], 14, "crown")  # P001 has no periapical
+    assert svc.plan(new)["status"] in (Status.DRAFT, Status.NEEDS_REVIEW)
+    assert any("X-ray" in r for r in svc.open_issues(new))
+
+
+def test_hygienist_correction_must_be_reviewed_again(svc, ex, hygienist, dentist):
+    pid = _confirmed(svc, ex, hygienist, dentist)
+    new = svc.reopen(hygienist, pid, "dentist said 4", svc.items(pid)[0]["id"], 4, "filling")
+    assert svc.plan(new)["status"] == Status.NEEDS_REVIEW
 
 
 def test_reopen_needs_reason(svc, ex, hygienist, dentist):
@@ -78,7 +95,7 @@ def test_audit_records_versions_and_every_action(svc, ex, hygienist, dentist):
     rows = svc.audit_for(pid)
     actions = [r["action"] for r in rows]
     assert "plan created from dictation" in actions
-    assert "confirm and lock" in actions
+    assert "marked reviewed and locked" in actions
     assert "delivered to coordinator queue" in actions
     assert all(r["rules_version"] and r["model_version"] for r in rows)
 
@@ -88,16 +105,16 @@ def test_no_path_to_delivered_skips_confirmed(svc, ex, hygienist, dentist):
     with pytest.raises(Refused):
         svc.deliver(pid)
     assert svc.adapter.received(pid) is None
-    svc.confirm(dentist, pid)
+    svc.mark_reviewed(dentist, pid)
     transitions = [(r["from_status"], r["to_status"]) for r in svc.audit_for(pid) if r["to_status"]]
-    assert ("Confirmed", "Delivered") in transitions
-    assert all(t[1] != "Delivered" or t[0] in ("Confirmed", "Delivery failed") for t in transitions)
+    assert ("Reviewed", "Delivered") in transitions
+    assert all(t[1] != "Delivered" or t[0] in ("Reviewed", "Delivery failed") for t in transitions)
 
 
 @pytest.mark.parametrize("text,status", [
     ("Tooth 3 needs a filling.", Status.DRAFT),            # (new) -> Draft
-    ("Crown on tooth 2, no, 3.", Status.NEEDS_ATTENTION),  # (new) -> Needs dentist attention
-    ("Needs a crown.", Status.NEEDS_ATTENTION),            # no tooth number -> flagged
+    ("Crown on tooth 2, no, 3.", Status.NEEDS_REVIEW),  # (new) -> Needs review
+    ("Needs a crown.", Status.NEEDS_REVIEW),            # no tooth number -> flagged
 ])
 def test_initial_status(svc, ex, hygienist, text, status):
     pid = svc.submit_dictation(hygienist, "P001", "V1", text, ex)

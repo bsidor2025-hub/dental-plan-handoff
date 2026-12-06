@@ -6,14 +6,14 @@ from enum import StrEnum
 class Status(StrEnum):
     """The one status a plan has at any time (NFR-05)."""
     DRAFT = "Draft"
-    NEEDS_ATTENTION = "Needs dentist attention"
-    CONFIRMED = "Confirmed"
+    NEEDS_REVIEW = "Needs review"
+    REVIEWED = "Reviewed"
     DELIVERED = "Delivered"
     DELIVERY_FAILED = "Delivery failed"
 
 
-EDITABLE = {Status.DRAFT, Status.NEEDS_ATTENTION}
-LOCKED = {Status.CONFIRMED, Status.DELIVERED, Status.DELIVERY_FAILED}
+EDITABLE = {Status.DRAFT, Status.NEEDS_REVIEW}
+LOCKED = {Status.REVIEWED, Status.DELIVERED, Status.DELIVERY_FAILED}
 
 
 class Role(StrEnum):
@@ -33,7 +33,7 @@ class Xray(StrEnum):
     DEFERRED = "deferred"
 
 
-# Alerts that block confirmation until resolved or deferred with a reason.
+# Alerts that block marking a plan reviewed until resolved or deferred with a reason.
 XRAY_BLOCKING = {Xray.MISSING, Xray.NOT_DONE}
 
 

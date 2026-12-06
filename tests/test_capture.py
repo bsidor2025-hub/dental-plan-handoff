@@ -28,16 +28,16 @@ def test_speech_transcript_is_kept_with_the_source(svc, ex, hygienist):
     assert "captured: speech, then edited" in svc.audit_for(pid)[0]["detail"]
 
 
-def test_edited_dictation_needs_dentist_before_confirm(svc, ex, hygienist, dentist):
+def test_edited_dictation_blocks_review_until_checked(svc, ex, hygienist):
     import pytest as _pt
     from app.plans import Blocked
     pid = svc.submit_dictation(hygienist, "P001", "V1", "Filling on tooth 4.", ex, raw_transcript="Filling on tooth 3.")
-    assert svc.plan(pid)["status"] == "Needs dentist attention"
+    assert svc.plan(pid)["status"] == "Needs review"
     with _pt.raises(Blocked) as err:
-        svc.confirm(dentist, pid)
+        svc.mark_reviewed(hygienist, pid, authorized_by="dr.patel")
     assert any("edited by hyg.ana after speech capture" in r for r in err.value.reasons)
-    svc.clear_note(dentist, pid)            # dentist compared the change and accepts it
-    svc.confirm(dentist, pid)
+    svc.clear_note(hygienist, pid)          # change checked with the dentist
+    svc.mark_reviewed(hygienist, pid, authorized_by="dr.patel")
     assert svc.plan(pid)["status"] == "Delivered"
 
 

@@ -18,7 +18,7 @@ from .adapter import MockPracticeAdapter
 from .db import connect, seed
 from .extraction import get_extractor
 from .models import DEMO_USERS, Role, Status, User
-from .plans import Blocked, PlanService, Refused
+from .plans import Blocked, PlanService, Refused, dentists
 from .vocab import FULL_MOUTH, PROCEDURES
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,7 +85,8 @@ def create_app(db_path: str | Path | None = None, idle_seconds: int | None = Non
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.globals.update(Status=Status, Role=Role, PROCEDURES=list(PROCEDURES), FULL_MOUTH=FULL_MOUTH,
-                                 idle_seconds=idle)
+                                 idle_seconds=idle, DENTISTS=dentists(),
+                                 NAMES={u.username: u.name for u in [*DEMO_USERS.values()]} | {"system": "System"})
 
     # ---------- session and screen lock (K5, NFR-02) ----------
     def current_user(request: Request) -> User:
@@ -117,7 +118,7 @@ def create_app(db_path: str | Path | None = None, idle_seconds: int | None = Non
         try:
             fn()
         except Blocked as exc:
-            return back(url, error="Cannot confirm yet: " + " | ".join(exc.reasons))
+            return back(url, error="Cannot mark reviewed yet: " + " | ".join(exc.reasons))
         except (Refused, ValueError, KeyError) as exc:
             return back(url, error=str(exc))
         return back(url, msg=ok)
@@ -185,10 +186,11 @@ def create_app(db_path: str | Path | None = None, idle_seconds: int | None = Non
                       versions=svc.versions(p["group_id"]), audit=svc.audit_for(plan_id),
                       patient=svc.conn.execute("SELECT * FROM patients WHERE id=?", (p["patient_id"],)).fetchone())
 
-    @app.post("/plans/{plan_id}/confirm")
-    def confirm(request: Request, plan_id: int):
+    @app.post("/plans/{plan_id}/review")
+    def mark_reviewed(request: Request, plan_id: int, authorized_by: str = Form("")):
         user = current_user(request)
-        return act(f"/plans/{plan_id}", lambda: svc.confirm(user, plan_id), "Plan confirmed and locked.")
+        return act(f"/plans/{plan_id}", lambda: svc.mark_reviewed(user, plan_id, authorized_by or None),
+                   "Plan marked reviewed, locked and sent to the front desk.")
 
     @app.post("/plans/{plan_id}/add")
     def add_item(request: Request, plan_id: int, procedure: str = Form(...), tooth: str = Form("")):
@@ -214,7 +216,9 @@ def create_app(db_path: str | Path | None = None, idle_seconds: int | None = Non
             new = svc.reopen(user, plan_id, reason, _int_or_none(item_id), _int_or_none(tooth), procedure or None)
         except (Refused, ValueError, KeyError) as exc:
             return back(f"/plans/{plan_id}", error=str(exc))
-        return back(f"/plans/{new}", msg="New version created. The dentist must confirm it again.")
+        if svc.plan(new)["status"] in (Status.DELIVERED, Status.REVIEWED, Status.DELIVERY_FAILED):
+            return back(f"/plans/{new}", msg="Dentist's correction saved as a new version and sent to the front desk.")
+        return back(f"/plans/{new}", msg="New version created. Go over it with the dentist and mark it reviewed again.")
 
     @app.post("/plans/{plan_id}/retry")
     def retry(request: Request, plan_id: int):

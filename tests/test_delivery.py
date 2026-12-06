@@ -7,7 +7,7 @@ from app.plans import Refused
 
 def _confirmed(svc, ex, hygienist, dentist, text="Tooth 3 needs a filling. Tooth 30 needs a filling."):
     pid = svc.submit_dictation(hygienist, "P001", "V1", text, ex)
-    svc.confirm(dentist, pid)
+    svc.mark_reviewed(dentist, pid)
     return pid
 
 
@@ -16,14 +16,14 @@ def test_coordinator_copy_matches_field_by_field(svc, ex, hygienist, dentist):
     sent = svc.adapter.received(pid)
     stored = [(i["tooth"], i["procedure"]) for i in svc.items(pid)]
     assert [(i["tooth"], i["procedure"]) for i in sent["items"]] == stored == [(3, "filling"), (30, "filling")]
-    assert sent["confirmed_by"] == "dr.patel" and sent["version"] == 1
+    assert sent["reviewed_by"] == "dr.patel" and sent["version"] == 1
 
 
 def test_s1_no_treatment_plan_stays_in_file(svc, ex, hygienist, dentist):
     pid = svc.submit_dictation(hygienist, "P001", "V1", "Routine exam. Everything looks good, no treatment today.", ex)
     assert svc.items(pid) == []
-    svc.confirm(dentist, pid)
-    assert svc.plan(pid)["status"] == Status.CONFIRMED
+    svc.mark_reviewed(dentist, pid)
+    assert svc.plan(pid)["status"] == Status.REVIEWED
     assert svc.adapter.received(pid) is None
 
 

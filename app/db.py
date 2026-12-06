@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS plans (           -- C5
     patient_id TEXT NOT NULL, visit_id TEXT NOT NULL, source_id INTEGER NOT NULL,
     status TEXT NOT NULL, note TEXT,
     rules_version TEXT, model_version TEXT,
-    confirmed_by TEXT, confirmed_at TEXT,
+    confirmed_by TEXT, confirmed_at TEXT, authorized_by TEXT,  -- who marked it reviewed, on whose authorization
     delivery_attempts INTEGER NOT NULL DEFAULT 0, delivered_at TEXT,
     superseded_by INTEGER, created_at TEXT NOT NULL
 );
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS items (
 CREATE TABLE IF NOT EXISTS audit (           -- C8, append-only
     id INTEGER PRIMARY KEY, ts TEXT NOT NULL, username TEXT NOT NULL, role TEXT NOT NULL,
     action TEXT NOT NULL, outcome TEXT NOT NULL, plan_id INTEGER,
-    from_status TEXT, to_status TEXT, detail TEXT,
+    from_status TEXT, to_status TEXT, detail TEXT, before_value TEXT, after_value TEXT,
     rules_version TEXT, model_version TEXT
 );
 CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit
@@ -62,6 +62,13 @@ def connect(path: str | Path) -> sqlite3.Connection:
     if "raw_transcript" not in cols:  # databases created before speech capture
         conn.execute("ALTER TABLE sources ADD COLUMN raw_transcript TEXT")
         conn.execute("ALTER TABLE sources ADD COLUMN capture_method TEXT NOT NULL DEFAULT 'typed'")
+    if "authorized_by" not in {r["name"] for r in conn.execute("PRAGMA table_info(plans)")}:
+        conn.execute("ALTER TABLE plans ADD COLUMN authorized_by TEXT")  # databases before the review workflow
+        conn.execute("UPDATE plans SET status='Needs review' WHERE status='Needs dentist attention'")
+        conn.execute("UPDATE plans SET status='Reviewed' WHERE status='Confirmed'")
+    if "before_value" not in {r["name"] for r in conn.execute("PRAGMA table_info(audit)")}:
+        conn.execute("ALTER TABLE audit ADD COLUMN before_value TEXT")
+        conn.execute("ALTER TABLE audit ADD COLUMN after_value TEXT")
     return conn
 
 

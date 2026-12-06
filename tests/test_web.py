@@ -40,15 +40,16 @@ def test_s3_end_to_end_through_screens(make_client):
     app, c = make_client()
     login(c, "hyg.ana")
     r = c.post("/dictation", data={"patient_id": "P001", "visit_id": "V9", "text": "Tooth 2, no, 3 needs a filling."})
-    assert r.status_code == 200 and "Unclear tooth number" in r.text and "Needs dentist attention" in r.text
+    assert r.status_code == 200 and "Unclear tooth number" in r.text and "Needs review" in r.text
     pid = int(str(r.url).split("/plans/")[1].split("?")[0])
     item = app.state.svc.items(pid)[0]["id"]
-    r = c.post(f"/plans/{pid}/confirm")                 # hygienist tries to confirm
-    assert "cannot confirm" in r.text
-    login(c, "dr.patel")
-    c.post(f"/items/{item}/edit", data={"tooth": "3", "procedure": "filling"})
-    r = c.post(f"/plans/{pid}/confirm")
-    assert "Plan confirmed and locked" in r.text and "Delivered" in r.text
+    c.post(f"/items/{item}/edit", data={"tooth": "3", "procedure": "filling"})   # hygienist fixes it with the dentist
+    r = c.post(f"/plans/{pid}/review", data={"authorized_by": ""})      # no dentist named
+    assert "Choose the dentist who authorized this plan" in r.text
+    r = c.post(f"/plans/{pid}/review", data={"authorized_by": "dr.patel"})
+    assert "marked reviewed, locked and sent to the front desk" in r.text and "Delivered" in r.text
+    assert "on Dr. Patel&#39;s verbal authorization" in r.text or "on Dr. Patel's verbal authorization" in r.text
+    assert "Change history" in r.text and "filling, tooth ?" in r.text and "filling, tooth 3" in r.text
     login(c, "coord.sam")
     r = c.get("/queue")
     assert f"Plan #{pid}" in r.text
@@ -56,14 +57,14 @@ def test_s3_end_to_end_through_screens(make_client):
     assert "cannot edit item" in r.text
 
 
-def test_s2_missing_xray_shown_and_blocks_confirm(make_client):
+def test_s2_missing_xray_shown_and_blocks_review(make_client):
     app, c = make_client()
     login(c, "dr.patel")
     r = c.post("/dictation", data={"patient_id": "P001", "visit_id": "V1", "text": "Crown on tooth 14."})
     assert "missing" in r.text and "needs periapical" in r.text
     pid = int(str(r.url).split("/plans/")[1].split("?")[0])
-    r = c.post(f"/plans/{pid}/confirm")
-    assert "Cannot confirm yet" in r.text
+    r = c.post(f"/plans/{pid}/review")
+    assert "Cannot mark reviewed yet" in r.text
 
 
 def test_demo_switch_queue_down_shows_delivery_failed(make_client):
@@ -72,7 +73,7 @@ def test_demo_switch_queue_down_shows_delivery_failed(make_client):
     c.post("/demo", data={"queue_down": "1"})
     r = c.post("/dictation", data={"patient_id": "P001", "visit_id": "V1", "text": "Filling on tooth 3."})
     pid = int(str(r.url).split("/plans/")[1].split("?")[0])
-    r = c.post(f"/plans/{pid}/confirm")
+    r = c.post(f"/plans/{pid}/review")
     assert "Delivery failed" in r.text
     login(c, "coord.sam")
     assert "Retry delivery" in c.get("/queue").text

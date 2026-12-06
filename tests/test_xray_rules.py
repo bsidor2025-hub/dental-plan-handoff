@@ -14,7 +14,7 @@ def test_s2_crown_without_periapical_is_flagged(svc, ex, hygienist, dentist):
     it = _line(svc, pid)
     assert it["xray_required"] == "periapical" and it["xray_status"] == Xray.MISSING
     with pytest.raises(Blocked) as err:
-        svc.confirm(dentist, pid)
+        svc.mark_reviewed(dentist, pid)
     assert any("X-ray missing" in r for r in err.value.reasons)
 
 
@@ -45,7 +45,7 @@ def test_hygienist_takes_missing_xray_then_confirm(svc, ex, hygienist, dentist):
     pid = svc.submit_dictation(hygienist, "P001", "V1", "Crown on tooth 14.", ex)
     svc.record_xray(hygienist, _line(svc, pid)["id"])
     assert _line(svc, pid)["xray_status"] == Xray.ON_FILE
-    svc.confirm(dentist, pid)
+    svc.mark_reviewed(dentist, pid)
     assert svc.plan(pid)["status"] == Status.DELIVERED
 
 
@@ -55,7 +55,7 @@ def test_dentist_defers_with_reason_and_it_travels(svc, ex, hygienist, dentist):
     with pytest.raises(ValueError):
         svc.defer_xray(dentist, item, "")
     svc.defer_xray(dentist, item, "Sensor broken today; patient returns Friday")
-    svc.confirm(dentist, pid)
+    svc.mark_reviewed(dentist, pid)
     sent = svc.adapter.received(pid)["items"][0]
     assert sent["xray"] == Xray.DEFERRED and "Friday" in sent["xray_note"]
     assert any(r["id"] == item for r in svc.xray_followups())  # insurance specialist sees it
@@ -67,7 +67,7 @@ def test_rules_unavailable_means_check_not_done(svc, ex, hygienist, dentist, tmp
     assert _line(svc, pid)["xray_status"] == Xray.NOT_DONE
     assert svc.plan(pid)["rules_version"] == "unavailable"
     with pytest.raises(Blocked):
-        svc.confirm(dentist, pid)
+        svc.mark_reviewed(dentist, pid)
 
 
 def test_inventory_unavailable_means_check_not_done(svc, ex, hygienist):
