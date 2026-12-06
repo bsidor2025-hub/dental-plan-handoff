@@ -54,7 +54,7 @@ uvicorn app.main:app --reload
 
 Open http://localhost:8000 and sign in as a demo user. No API key is needed: without one the app uses the offline extractor.
 
-**To use Claude for extraction**, set `ANTHROPIC_API_KEY` before starting (see `.env.example`). Use synthetic dictations only.
+**To use Claude for extraction**, set `ANTHROPIC_API_KEY` in the same terminal before starting: `$env:ANTHROPIC_API_KEY = "..."` in PowerShell, `export ANTHROPIC_API_KEY=...` on macOS/Linux. The app does not read a `.env` file; the other settings are listed in `.env.example`. Use synthetic dictations only.
 
 | Setting | Default | Meaning |
 |---|---|---|
