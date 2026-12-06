@@ -4,7 +4,7 @@
 
 After an exam, the dentist dictates the treatment plan. Today it is copied by hand three times before the patient signs, and nobody checks the copies against each other. Wrong tooth numbers turn up on treatment day, and missing insurance X-rays turn up after the patient has left.
 
-This prototype captures the dentist's own words **once**, by speech recognition, so nobody retypes them. AI drafts the plan, and every line shows the exact words it came from. Fixed rules check for the X-rays the insurer needs. **Only the dentist can confirm**, and the confirmed plan goes to the coordinator without being retyped. The AI never suggests treatment.
+This prototype captures the dentist's own words **once**, by speech recognition, so nobody retypes them. AI drafts the plan, and every line shows the exact words it came from. Fixed rules check for the X-rays the insurer needs. It follows the practice's own workflow: the hygienist goes over the draft with the dentist while the plan is presented to the patient, then **marks it reviewed on the dentist's verbal authorization**, naming the dentist. That sends it to the front desk without being retyped. Every change to the draft is recorded with who made it, when, and the value before and after. The AI never suggests treatment.
 
 > CEN 4010 Final Project, Bernardo Sidor. **Synthetic data only.** This is not a medical device and must not be used with real patient data.
 
@@ -18,10 +18,10 @@ flowchart LR
     C --> D{K2 check:<br/>tooth and procedure<br/>in the cited words?}
     D -- no --> F[Flagged for dentist]
     D -- yes --> E[Draft]
-    F --> R[Dentist reviews]
+    F --> R[Hygienist reviews<br/>with the dentist]
     E --> R
     X[X-ray rules + X-rays on file] --> R
-    R -- confirm --> L[Locked plan]
+    R -- "marked reviewed<br/>(dentist named)" --> L[Locked plan]
     L --> Q[Coordinator queue]
 ```
 
@@ -29,14 +29,15 @@ flowchart LR
 
 | Path | What you see |
 |---|---|
-| Speech capture | **Dictate** fills the text from the dentist's voice. The review screen says whether it was captured by speech unedited, edited afterwards (changed words highlighted, confirm blocked until the dentist clears it), or typed |
-| Normal | Dictation → draft with highlighted source words → dentist confirms → plan appears in the coordinator queue, field for field |
-| S1 no treatment | Empty plan is confirmed and stays in the patient file; nothing is sent |
-| S2 missing X-ray | "Crown on tooth 14" for a patient without a recent periapical X-ray → alert; confirm is blocked until the X-ray is taken or the dentist defers it with a reason |
+| Speech capture | **Dictate** fills the text from the dentist's voice. The review screen says whether it was captured by speech unedited, edited afterwards (changed words highlighted, review blocked until the change is checked with the dentist), or typed |
+| Normal | Dictation → draft with highlighted source words → hygienist goes over it with the dentist → **Mark reviewed**, choosing the dentist who approved it → plan appears in the front-desk queue, field for field |
+| Change history | Each plan lists every change: the AI's draft lines, edits, approvals, X-ray actions, the review and prices, with who, when, before and after. Append-only |
+| S1 no treatment | Empty plan is marked reviewed and stays in the patient file; nothing is sent |
+| S2 missing X-ray | "Crown on tooth 14" for a patient without a recent periapical X-ray → alert; review is blocked until the X-ray is taken or deferred with a reason |
 | S3 correction | "Tooth 2, no, 3" → flagged, tooth left blank, never guessed |
-| Authority | A hygienist or coordinator trying to confirm is refused, and the refusal is logged |
-| Lock | A confirmed plan can't be edited; a correction creates version 2 that the dentist confirms again |
-| Failures | Queue down → 3 attempts → *Delivery failed* → coordinator retries. Rules or X-ray inventory down → "check not done", never a silent pass. AI error → plan note blocks confirmation |
+| Authority | The hygienist must name the authorizing dentist; a coordinator or insurance user trying to mark a plan reviewed is refused, and the refusal is logged |
+| Lock | A reviewed plan can't be edited; a correction creates version 2. A dentist's correction goes straight to the front desk; a hygienist's must be reviewed again |
+| Failures | Queue down → 3 attempts → *Delivery failed* → coordinator retries. Rules or X-ray inventory down → "check not done", never a silent pass. AI error → plan note blocks the review |
 
 ## Quick start
 
@@ -66,18 +67,18 @@ Open http://localhost:8000 and sign in as a demo user. No API key is needed: wit
 
 1. Sign in as **Ana (hygienist)**. *New dictation*, patient **P001**. Press **Dictate** (Edge or Chrome, allow the microphone) and say:
    *"Tooth 2, no, 3 needs a crown. Filling on fourteen, two surfaces. Crown on tooth 30."* Press **Stop**. (Or paste the text; it will be marked as typed.)
-2. The plan opens in *Needs dentist attention* with a green "captured by speech, not edited" badge: line 1 is flagged, lines 1 and 3 need a periapical X-ray. Each line's words are highlighted in the dictation.
-3. Ana clicks **X-ray taken** on line 3. She can't confirm; the button isn't there for her.
-4. Sign out, sign in as **Dr. Patel**. Edit line 1 to tooth 3. Defer its X-ray with a reason. **Confirm and lock**.
-5. Sign in as **Sam (coordinator)**: the plan is in the queue with teeth locked. Add prices.
-6. *Demo switches* → coordinator queue unreachable → confirm another plan → *Delivery failed* → retry.
-7. *Audit log* shows every step, including the refused ones.
-8. Try the edit case: dictate again, change one tooth number in the box before submitting. The dentist sees the change highlighted and must clear a note before confirming.
+2. The plan opens in *Needs review* with a green "captured by speech, not edited" badge: line 1 is flagged, lines 1 and 3 need a periapical X-ray. Each line's words are highlighted in the dictation.
+3. Going over it with the dentist, Ana edits line 1 to tooth 3, clicks **X-ray taken** on line 3, and defers line 1's X-ray with the dentist's reason.
+4. Under *Reviewed with* she picks **Dr. Patel** and clicks **Mark reviewed and send to front desk**. The *Change history* at the bottom shows each step with before and after values.
+5. Sign in as **Sam (coordinator)**: the plan is in the queue, marked reviewed by Ana and authorized by Dr. Patel, with teeth locked. Add prices.
+6. Sign in as **Dr. Patel**, open the plan, *Correct this plan*: change a tooth. Version 2 goes straight to the front desk because the dentist made the change.
+7. *Demo switches* → coordinator queue unreachable → mark another plan reviewed → *Delivery failed* → retry.
+8. Try the edit case: dictate again, change one tooth number in the box before submitting. The change is highlighted and blocks the review until it is checked with the dentist and the note is cleared.
 
 ## Tests and evaluation
 
 ```bash
-python -m pytest            # 71 tests: status rules, roles, lock, audit, X-ray rules, extraction, screens
+python -m pytest            # 83 tests: status rules, roles, lock, change history, X-ray rules, extraction, screens
 python -m eval.run_eval     # scores the extractor on 24 synthetic dictations with answer keys
 ```
 
@@ -89,7 +90,7 @@ FastAPI + SQLite + server-rendered HTML. Components C1–C8 and controls K1–K6
 
 ```
 app/
-  plans.py          C5 plan record: status rules, roles, lock, versions (K3, K4, K5)
+  plans.py          C5 plan record: status rules, roles, review, lock, versions, change history (K3-K6)
   extraction/       C3: claude.py (only module that calls the AI, K1), offline.py, base.py (K2 check)
   xray_rules.py     C4 rule check            config/xray_rules.json   rules owned by the insurance specialist
   adapter.py        C7 mock practice software (X-ray inventory, coordinator queue)
@@ -108,7 +109,7 @@ docs/               architecture, traceability, design changes, AI-use log
 - **Speech recognition is the browser's** (Microsoft's service in Edge, Google's in Chrome). The audio leaves the machine and is outside any BAA, so it is for invented dictations only. Its accuracy on real dental dictation, accents and exam-room noise has not been measured. Firefox has no speech recognition; there the dictation must be typed.
 - **The practice software is a mock.** The real system and its interface are still unknown.
 - **The X-ray rules are examples.** The insurance specialist has not reviewed them.
-- **Not validated with practice staff.** Only one interview so far (a hygienist). The coordinator and insurance specialist have not been interviewed. The 60-second confirmation target is not measured.
+- **Not validated with practice staff.** Only one interview so far (a hygienist). The coordinator and insurance specialist have not been interviewed. The 60-second review target is not measured. The verbal authorization is recorded as the hygienist states it; the app can't verify that the dentist actually gave it.
 - **No BAA**, so no real patient data can be sent to the AI. One machine, no encryption at rest, no availability measures.
 
 More detail: [`docs/traceability.md`](docs/traceability.md) (every requirement's status) and [`docs/design-changes.md`](docs/design-changes.md).

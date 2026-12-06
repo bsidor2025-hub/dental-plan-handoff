@@ -13,8 +13,8 @@ flowchart LR
     K2 --> C5[(C5 Plan record<br/>status, version, lock)]
     C4[C4 X-ray rule check<br/>fixed rules] --> C5
     C5 <--> C6[C6 Review screen]
-    D([Dentist]) -->|confirm, K3| C6
-    C5 -->|confirmed plan only| C7[C7 Practice adapter<br/>mock]
+    D([Hygienist with dentist's<br/>verbal OK]) -->|mark reviewed, K3| C6
+    C5 -->|reviewed plan only| C7[C7 Practice adapter<br/>mock]
     C7 --> Q([Coordinator queue])
     C7 -->|X-ray inventory| C4
     C3 -.->|K1 only caller| E1[(E1 Claude API)]
@@ -30,7 +30,7 @@ flowchart LR
 | C5 Plan record | `app/plans.py` | Status rules, roles, lock, versions. Every action goes through here. |
 | C6 Review screen | `app/templates/plan.html` | Each line beside the highlighted words it came from; flags and X-ray alerts stand out. |
 | C7 Practice adapter | `app/adapter.py` | Mock of the practice software: X-ray inventory and coordinator queue. |
-| C8 Audit log | `app/db.py` `audit` | Append-only (triggers refuse update and delete); records rule and model versions. |
+| C8 Audit log | `app/db.py` `audit` | Append-only (triggers refuse update and delete). Every change to a plan has who, when, the value before and after, and the rule and model versions. Shown per plan as *Change history*. |
 
 ## Controls
 
@@ -38,42 +38,41 @@ flowchart LR
 |---|---|---|
 | K1 Only C3 calls the cloud AI | `app/extraction/claude.py` | `tests/test_boundaries.py` |
 | K2 Each line cites its words; the tooth and procedure must be in them | `app/extraction/base.py` `verify` | `tests/test_extraction.py` |
-| K3 Only a dentist confirms, never with anything open | `PlanService.confirm` | `tests/test_authority.py` |
-| K4 Lock on confirmation; corrections create a new version | `PlanService.reopen` | `tests/test_lock_and_audit.py` |
+| K3 A plan is marked reviewed only by the dentist, or by the hygienist naming the dentist who authorized it; never with anything open | `PlanService.mark_reviewed` | `tests/test_authority.py` |
+| K4 Lock when reviewed; corrections create a new version | `PlanService.reopen` | `tests/test_lock_and_audit.py` |
 | K5 Role permissions and 2-minute screen lock | `PERMISSIONS`, `main.current_user` | `tests/test_authority.py`, `tests/test_web.py` |
-| K6 Append-only audit with versions | `audit` table triggers | `tests/test_lock_and_audit.py` |
+| K6 Append-only audit and change history (who, when, before, after, versions) | `audit` table triggers, `PlanService._log` | `tests/test_lock_and_audit.py`, `tests/test_change_history.py` |
 
 ## Plan status
 
 ```mermaid
 stateDiagram-v2
     [*] --> Draft: extraction, nothing flagged
-    [*] --> NeedsAttention: any line flagged
-    NeedsAttention --> Draft: dentist resolves all flags
-    Draft --> NeedsAttention: dentist marks a line wrong / hygienist edits
-    Draft --> Confirmed: dentist confirms (no flags, X-ray alerts resolved or deferred)
-    Confirmed --> Delivered: coordinator queue accepts
-    Confirmed --> DeliveryFailed: 3 failed attempts
+    [*] --> NeedsReview: any line flagged or plan note
+    NeedsReview --> Draft: all flags resolved
+    Draft --> NeedsReview: a line marked wrong
+    Draft --> Reviewed: marked reviewed, dentist named (no flags, X-ray alerts resolved or deferred)
+    Reviewed --> Delivered: front-desk queue accepts
+    Reviewed --> DeliveryFailed: 3 failed attempts
     DeliveryFailed --> Delivered: coordinator retries
-    Confirmed --> [*]: no treatment (kept in file)
-    Delivered --> NeedsAttention: reopen = new version
-    Confirmed --> NeedsAttention: reopen = new version
-    NeedsAttention: Needs dentist attention
+    Reviewed --> [*]: no treatment (kept in file)
+    Delivered --> NeedsReview: hygienist correction = new version
+    Delivered --> Reviewed: dentist correction = new version, sent at once
+    NeedsReview: Needs review
     DeliveryFailed: Delivery failed
 ```
 
-There is no automatic or timeout confirmation, and no path to Delivered skips Confirmed.
+There is no automatic or timeout review, and no path to Delivered skips Reviewed. A dentist's correction still stops in Needs review if it opens an X-ray alert.
 
 ## Roles
 
 | Action | Dentist | Hygienist | Coordinator | Insurance |
 |---|:-:|:-:|:-:|:-:|
 | Submit dictation | ✓ | ✓ | | |
-| Edit or add a line (hygienist's change needs dentist approval) | ✓ | ✓ | | |
-| Approve, remove, mark wrong, defer X-ray | ✓ | | | |
+| Edit, add, approve, remove, mark wrong, defer X-ray, clear note | ✓ | ✓ | | |
 | Record a missing X-ray as taken | ✓ | ✓ | | |
-| **Confirm and lock** | ✓ | | | |
-| Reopen a confirmed plan (new version) | ✓ | ✓ | | |
-| Add prices to a confirmed plan | | | ✓ | |
+| **Mark reviewed** (locks it and sends it to the front desk) | ✓ (own authorization) | ✓ (must name the dentist who authorized it) | | |
+| Correct a reviewed plan (new version) | ✓ (sent at once) | ✓ (reviewed again) | | |
+| Add prices to a reviewed plan | | | ✓ | |
 | Retry a failed delivery | | | ✓ | |
 | View X-ray follow-ups and audit log | ✓ | ✓ | ✓ | ✓ |
