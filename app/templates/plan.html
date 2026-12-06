@@ -72,7 +72,7 @@
             </form>
           </details>
           {% if is_dentist %}
-            {% if it.flag %}<form method="post" action="/items/{{ it.id }}/approve" class="inline"><button>Approve</button></form>{% endif %}
+            {% if it.flag and it.procedure and (it.tooth is not none or it.procedure in FULL_MOUTH) %}<form method="post" action="/items/{{ it.id }}/approve" class="inline"><button>Approve</button></form>{% endif %}
             <details><summary>Mark wrong</summary>
               <form method="post" action="/items/{{ it.id }}/wrong" class="mini"><input name="reason" placeholder="what is wrong"><button>Flag</button></form>
             </details>
