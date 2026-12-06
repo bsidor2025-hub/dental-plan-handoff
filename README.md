@@ -62,18 +62,6 @@ Open http://localhost:8000 and sign in as a demo user. No API key is needed: wit
 | `DPH_CLAUDE_MODEL` | `claude-opus-5-5` | Model for the Claude extractor |
 | `DPH_DB` | `data/app.db` | SQLite file; delete it to start fresh |
 
-## Demo walkthrough (about 5 minutes)
-
-1. Sign in as **Ana (hygienist)**. *New dictation*, patient **P001**. Press **Dictate** (Edge or Chrome, allow the microphone) and say:
-   *"Tooth 2, no, 3 needs a crown. Filling on fourteen, two surfaces. Crown on tooth 30."* Press **Stop**. (Or paste the text; it will be marked as typed.)
-2. The plan opens in *Needs review* with a green "captured by speech, not edited" badge: line 1 is flagged, lines 1 and 3 need a periapical X-ray. Each line's words are highlighted in the dictation.
-3. Going over it with the dentist, Ana edits line 1 to tooth 3, clicks **X-ray taken** on line 3, and defers line 1's X-ray with the dentist's reason.
-4. Under *Reviewed with* she picks **Dr. Patel** and clicks **Mark reviewed and send to front desk**. The *Change history* at the bottom shows each step with before and after values.
-5. Sign in as **Sam (coordinator)**: the plan is in the queue, marked reviewed by Ana and authorized by Dr. Patel, with teeth locked. Add prices.
-6. Sign in as **Dr. Patel**, open the plan, *Correct this plan*: change a tooth. Version 2 goes straight to the front desk because the dentist made the change.
-7. *Demo switches* → coordinator queue unreachable → mark another plan reviewed → *Delivery failed* → retry.
-8. Try the edit case: dictate again, change one tooth number in the box before submitting. The change is highlighted and blocks the review until it is checked with the dentist and the note is cleared.
-
 ## Tests and evaluation
 
 ```bash
