@@ -1,0 +1,11 @@
+[project]
+name = "dental-plan-handoff"
+version = "1.0.0"
+description = "Verified treatment-plan handoff for a dental practice: AI drafts the plan from the dentist's dictation, rules check insurance X-rays, only the dentist confirms."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
