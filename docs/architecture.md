@@ -6,7 +6,7 @@ The design comes from my Assignment 2 Solution Design Report. The base is the **
 
 ```mermaid
 flowchart LR
-    H([Hygienist / Dentist]) -->|types dictation| C1[C1 Capture<br/>dictation form]
+    H([Dentist speaks]) -->|speech recognition| C1[C1 Capture<br/>Dictate button]
     C1 --> C2[(C2 Source store<br/>unchanged)]
     C2 --> C3[C3 AI extraction<br/>Claude or offline]
     C3 -->|lines + quotes| K2{{K2 excerpt check}}
@@ -23,7 +23,7 @@ flowchart LR
 
 | Component | Code | What it does |
 |---|---|---|
-| C1 Capture | `app/main.py` `/dictation` | Takes the typed dictation. Audio is out of scope. |
+| C1 Capture | `app/templates/dictation.html`, `/dictation` | **Dictate** button: browser speech recognition fills the dictation. Keeps the raw transcript; the server records speech, speech-then-edited, or typed. |
 | C2 Source store | `app/db.py` `sources` | Keeps the dictation unchanged (a database trigger refuses updates). |
 | C3 AI extraction | `app/extraction/` | Claude with a JSON schema, or the offline pattern extractor when there is no API key. |
 | C4 X-ray rule check | `app/xray_rules.py`, `config/xray_rules.json` | Compares each line with the insurer's X-ray rules and the X-rays on file. |

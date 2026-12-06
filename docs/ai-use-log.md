@@ -15,4 +15,7 @@ Development assistant: Claude (Claude Code). The Assignment 1 and 2 logs are in 
 | 2026-12-06 | Built the screens; found and fixed three defects from the first screen check (unknown tooth showed X-ray "missing", initial status logged wrong, quote missed the word "tooth") | _Pending my review_ |
 | 2026-12-06 | Declined to tune the offline extractor to pass eval case D17, because that would fit the test set; reported it as a limitation instead | _Pending_ |
 
+| 2026-12-06 | I pointed out that typed capture misses the point of the project (hygienist mistyping). The AI added the Dictate button, raw-transcript storage, the speech/edited/typed marking, and the blocking note with highlighted changes | _Pending my review_ |
+| 2026-12-06 | Added 4 speech-style evaluation cases (D21–D24), answer keys written before running | _Pending my review_ |
+
 **What I checked myself:** _(fill in: which files I read, what I ran, what I changed)_
