@@ -12,7 +12,7 @@ Development assistant: Claude (Claude Code). The Assignment 1 and 2 logs are in 
 | 2026-12-06 | Wrote the X-ray rule check and a synthetic rules file (C4) | _Pending my review: rules are examples, not the practice's real rules_ |
 | 2026-12-06 | Wrote the offline extractor, the Claude extractor and the K2 check (C3) | _Pending my review_ |
 | 2026-12-06 | Drafted the 20 synthetic dictations and answer keys | _Pending my review of every answer key_ |
-| 2026-12-06 | Built the screens; found and fixed three defects from the first screen check (design changes 4 and 5, excerpt start) | _Pending my review_ |
+| 2026-12-06 | Built the screens; found and fixed three defects from the first screen check (unknown tooth showed X-ray "missing", initial status logged wrong, quote missed the word "tooth") | _Pending my review_ |
 | 2026-12-06 | Declined to tune the offline extractor to pass eval case D17, because that would fit the test set; reported it as a limitation instead | _Pending_ |
 
 **What I checked myself:** _(fill in: which files I read, what I ran, what I changed)_
