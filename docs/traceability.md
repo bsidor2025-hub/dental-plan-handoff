@@ -5,7 +5,7 @@ Planned = Assignment 2 baseline. Status is what the prototype actually does toda
 | Req | Requirement (short) | Status | Implementation | Evidence |
 |---|---|---|---|---|
 | FR-01 | Capture dictation (audio or typed) | Done: browser speech recognition, or typed; the server records which, and whether speech was edited | `dictation.html`, `PlanService.capture_method` | `test_capture.py`; button tested in the browser with a simulated recognizer, not a real microphone |
-| FR-02 | Draft plan, each line linked to its words | Done | `extraction/`, `verify` | `test_extraction.py`, eval: 29/31 lines correct |
+| FR-02 | Draft plan, each line linked to its words | Done | `extraction/`, `verify` | `test_extraction.py`, eval: 36/38 lines correct |
 | FR-03 | Flag unclear items, don't guess | Done, **one known miss** | offline correction/uncertainty patterns, K2 | eval D03, D12, D13, D14, D18 flagged; **D17 unsafe** |
 | FR-04 | X-ray rules check and alert | Done | `xray_rules.py` | `test_xray_rules.py` (S2 and its negative) |
 | FR-05 | Only the dentist confirms | Done | `PlanService.confirm` | `test_authority.py` |

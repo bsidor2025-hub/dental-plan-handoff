@@ -96,7 +96,7 @@ app/
   db.py             C2 source store, C8 append-only audit log
   main.py           screens                  templates/   C6 review screen and others
 data/synthetic/     synthetic patients and X-rays
-eval/               20 dictations with answer keys, scoring script, results
+eval/               24 dictations with answer keys, scoring script, results
 tests/              unit, scenario and screen tests
 docs/               architecture, traceability, design changes, AI-use log
 ```
