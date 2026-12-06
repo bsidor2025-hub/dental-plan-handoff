@@ -81,7 +81,14 @@ python -m pytest            # 82 tests: status rules, roles, lock, change histor
 python -m eval.run_eval     # scores the extractor on 24 synthetic dictations with answer keys
 ```
 
-Latest offline result (`eval/results/offline.md`): 38 expected lines, 36 correct, 2 flagged for the dentist, 0 missed, **1 wrong and not flagged** (case D17). Cases D21–D24 are written the way speech recognition outputs text (no punctuation, "to" heard for "two"). That one unsafe error is a known limitation, below. The offline extractor and the test set were written in the same project, so these numbers are optimistic. The Claude extractor is run with `--extractor claude` when a key is available.
+Results on the 38 expected lines (`eval/results/`):
+
+| Extractor | Correct | Flagged (safe) | Missed | **Wrong, not flagged** | Median time |
+|---|---|---|---|---|---|
+| Offline | 36 | 2 | 0 | **1 (D17)** | under 0.01 s |
+| Claude (`claude-opus-5-5`) | 36 | 1 | 1 (D19) | **0** | 2.0 s |
+
+Cases D21–D24 are written the way speech recognition outputs text (no punctuation, "to" heard for "two"). The test set was written in the same project, so these numbers are optimistic. Run the Claude evaluation with `--extractor claude` when a key is set.
 
 ## Architecture
 
@@ -103,7 +110,7 @@ docs/               architecture, traceability, design changes, AI-use log
 
 ## Known limitations
 
-- **One unsafe extraction error** in the offline extractor (D17: "Filling on 3, and 14 needs a crown" also gives *filling on 14*, unflagged). The review screen shows the quote "Filling on 3, and 14", so the dentist can see it, but the system does not catch it.
+- **One unsafe extraction error in the offline extractor** (D17: "Filling on 3, and 14 needs a crown" also gives *filling on 14*, unflagged). The quote on the review screen shows it, but nothing flags it. Claude gets this case right.
 - **Demo sign-in, no passwords.** Real use needs the practice's identity provider.
 - **Speech recognition is the browser's** (Microsoft's service in Edge, Google's in Chrome). The audio leaves the machine and is outside any BAA, so it is for invented dictations only. Its accuracy on real dental dictation, accents and exam-room noise has not been measured. Firefox has no speech recognition; there the dictation must be typed.
 - **The practice software is a mock.** The real system and its interface are still unknown.

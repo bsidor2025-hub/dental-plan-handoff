@@ -1,0 +1,253 @@
+{
+  "extractor": "claude-opus-5-5/prompt-v1",
+  "totals": {
+    "expected": 38,
+    "correct": 36,
+    "flagged": 1,
+    "missed": 1,
+    "wrong_unflagged": 0,
+    "extra_flagged": 0
+  },
+  "cases": [
+    {
+      "id": "D01",
+      "expected": 0,
+      "correct": 0,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D02",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D03",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D04",
+      "expected": 2,
+      "correct": 2,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D05",
+      "expected": 2,
+      "correct": 2,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D06",
+      "expected": 4,
+      "correct": 4,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D07",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D08",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D09",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D10",
+      "expected": 2,
+      "correct": 2,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D11",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D12",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D13",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D14",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D15",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D16",
+      "expected": 2,
+      "correct": 2,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D17",
+      "expected": 2,
+      "correct": 2,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D18",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D19",
+      "expected": 4,
+      "correct": 2,
+      "flagged": 1,
+      "missed": 1,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D20",
+      "expected": 2,
+      "correct": 2,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D21",
+      "expected": 2,
+      "correct": 2,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D22",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D23",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D24",
+      "expected": 3,
+      "correct": 3,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    }
+  ]
+}
