@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Treatment-Plan Handoff{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Treatment-Plan Handoff</a>
+  <span class="synthetic">Synthetic data only</span>
+  {% if user %}
+  <nav>
+    {% if user.role in (Role.DENTIST, Role.HYGIENIST) %}<a href="/">Plans</a><a href="/dictation/new">New dictation</a>{% endif %}
+    {% if user.role == Role.COORDINATOR %}<a href="/queue">Coordinator queue</a>{% endif %}
+    <a href="/insurance">X-ray follow-ups</a>
+    <a href="/audit">Audit log</a>
+    <a href="/demo">Demo switches</a>
+  </nav>
+  <form method="post" action="/logout" class="who">
+    <span>{{ user.name }} · <b>{{ user.role.value }}</b></span>
+    <button class="link">Sign out</button>
+  </form>
+  {% endif %}
+</header>
+<main>
+  {% if msg %}<div class="banner ok">{{ msg }}</div>{% endif %}
+  {% if error %}<div class="banner err">{{ error }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer>AI extractor: <code>{{ extractor_name }}</code> · Prototype for CEN 4010 · Not for real patient data</footer>
+{% if user %}
+<script>
+  // Screen lock (NFR-02): after {{ idle_seconds }} s without activity, go to the lock screen.
+  // The server enforces the same limit on every request.
+  let idle = 0;
+  const reset = () => { idle = 0; };
+  ["mousemove", "keydown", "click", "scroll"].forEach(e => addEventListener(e, reset));
+  setInterval(() => { idle += 1; if (idle >= {{ idle_seconds }}) location.href = "/login?locked=1"; }, 1000);
+</script>
+{% endif %}
+</body>
+</html>

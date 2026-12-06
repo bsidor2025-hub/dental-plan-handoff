@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block content %}
+{% set editable = p.status in (Status.DRAFT, Status.NEEDS_ATTENTION) and p.superseded_by is none %}
+{% set clinical = user.role in (Role.DENTIST, Role.HYGIENIST) %}
+{% set is_dentist = user.role == Role.DENTIST %}
+
+<div class="row-between">
+  <div>
+    <h1>Plan #{{ p.id }} <small>v{{ p.version }}</small></h1>
+    <p class="muted">{{ patient.name }} · {{ p.patient_id }} · visit {{ p.visit_id }}</p>
+  </div>
+  <span class="status big s-{{ p.status|replace(' ', '-')|lower }}">{{ p.status }}{% if not editable and p.superseded_by is none %} · locked{% endif %}</span>
+</div>
+
+{% if p.superseded_by %}
+<div class="banner warn">This is an old version. It was replaced by <a href="/plans/{{ p.superseded_by }}">version {{ p.version + 1 }}</a> and is kept unchanged.</div>
+{% endif %}
+{% if p.note %}
+<div class="banner warn"><b>Plan note:</b> {{ p.note }}
+  {% if editable and is_dentist %}<form method="post" action="/plans/{{ p.id }}/clear-note" class="inline"><button>Clear note (lines are checked)</button></form>{% endif %}
+</div>
+{% endif %}
+
+<section class="grid2">
+  <div class="card">
+    <h2>Dictation <small class="muted">(kept unchanged)</small></h2>
+    <p class="transcript">{% for text, n in pieces %}{% if n %}<mark title="Line {{ n }}">{{ text }}<sup>{{ n }}</sup></mark>{% else %}{{ text }}{% endif %}{% endfor %}</p>
+    <p class="muted small">Highlighted words are the source of each plan line. Taken by {{ src.created_by }} at {{ src.created_at }}.</p>
+  </div>
+
+  <div class="card">
+    <h2>Before confirming</h2>
+    {% if issues %}
+      <ul class="issues">{% for r in issues %}<li>{{ r }}</li>{% endfor %}</ul>
+    {% elif editable %}
+      <p class="okline">Nothing open. The dentist can confirm.</p>
+    {% else %}
+      <p class="muted">Confirmed by {{ p.confirmed_by }} at {{ p.confirmed_at }}.</p>
+    {% endif %}
+    {% if editable and is_dentist %}
+      <form method="post" action="/plans/{{ p.id }}/confirm"><button class="primary" {% if issues %}disabled title="Resolve the items above first"{% endif %}>Confirm and lock plan</button></form>
+    {% elif editable %}
+      <p class="muted small">Only a dentist can confirm.</p>
+    {% endif %}
+    {% if not items and editable %}<p class="muted small">No plan lines: confirming records "no treatment" in the patient file and nothing is sent to the coordinator.</p>{% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>Plan lines</h2>
+  <table class="lines">
+    <thead><tr><th>#</th><th>Tooth</th><th>Procedure</th><th>Source words</th><th>Origin</th><th>Flag</th><th>X-ray</th>{% if editable and clinical %}<th>Actions</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for it in items %}
+      <tr class="{% if it.flag %}flagged{% endif %}">
+        <td>{{ loop.index }}</td>
+        <td class="num">{{ it.tooth if it.tooth is not none else ('—' if it.procedure in FULL_MOUTH else '?') }}</td>
+        <td>{{ it.procedure or '?' }}</td>
+        <td class="quote">{% if it.excerpt_start is not none %}“{{ src.text[it.excerpt_start:it.excerpt_end] }}”{% else %}<span class="muted">none</span>{% endif %}</td>
+        <td>{{ it.origin }}</td>
+        <td>{% if it.flag %}<span class="flag">{{ it.flag }}</span>{% endif %}</td>
+        <td><span class="x x-{{ it.xray_status|replace(' ', '-') }}">{{ it.xray_status }}</span>
+            {% if it.xray_required %}<div class="small muted">needs {{ it.xray_required }}</div>{% endif %}
+            {% if it.xray_note %}<div class="small">“{{ it.xray_note }}”</div>{% endif %}</td>
+        {% if editable and clinical %}
+        <td class="actions">
+          <details><summary>Edit</summary>
+            <form method="post" action="/items/{{ it.id }}/edit" class="mini">
+              <input name="tooth" size="3" value="{{ it.tooth if it.tooth is not none else '' }}" placeholder="tooth">
+              <select name="procedure">{% for pr in PROCEDURES %}<option {% if pr == it.procedure %}selected{% endif %}>{{ pr }}</option>{% endfor %}</select>
+              <button>Save</button>
+            </form>
+          </details>
+          {% if is_dentist %}
+            {% if it.flag %}<form method="post" action="/items/{{ it.id }}/approve" class="inline"><button>Approve</button></form>{% endif %}
+            <details><summary>Mark wrong</summary>
+              <form method="post" action="/items/{{ it.id }}/wrong" class="mini"><input name="reason" placeholder="what is wrong"><button>Flag</button></form>
+            </details>
+            <form method="post" action="/items/{{ it.id }}/remove" class="inline"><button class="danger">Remove</button></form>
+            {% if it.xray_status in ('missing', 'check not done') %}
+            <details><summary>Defer X-ray</summary>
+              <form method="post" action="/items/{{ it.id }}/defer" class="mini"><input name="reason" placeholder="reason (required)"><button>Defer</button></form>
+            </details>
+            {% endif %}
+          {% endif %}
+          {% if it.xray_status == 'missing' %}
+            <form method="post" action="/items/{{ it.id }}/xray-taken" class="inline"><button>X-ray taken</button></form>
+          {% endif %}
+        </td>
+        {% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="muted">No plan lines.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if editable and clinical %}
+  <div class="row">
+    <form method="post" action="/plans/{{ p.id }}/add" class="mini">
+      <b>Add line:</b>
+      <input name="tooth" size="3" placeholder="tooth">
+      <select name="procedure">{% for pr in PROCEDURES %}<option>{{ pr }}</option>{% endfor %}</select>
+      <button>Add</button>
+    </form>
+    <form method="post" action="/plans/{{ p.id }}/recheck" class="inline"><button>Re-run X-ray check</button></form>
+  </div>
+  {% endif %}
+
+  {% if not editable and p.superseded_by is none and clinical %}
+  <details class="reopen"><summary>Correct this plan (creates a new version)</summary>
+    <form method="post" action="/plans/{{ p.id }}/reopen" class="stack narrow">
+      <label>Line to correct
+        <select name="item_id"><option value="">(none: reopen to add or remove lines)</option>
+        {% for it in items %}<option value="{{ it.id }}">{{ loop.index }}: {{ it.procedure }} {{ it.tooth or '' }}</option>{% endfor %}</select>
+      </label>
+      <label>New tooth <input name="tooth" size="3"></label>
+      <label>New procedure <select name="procedure">{% for pr in PROCEDURES %}<option>{{ pr }}</option>{% endfor %}</select></label>
+      <label>Reason (required) <input name="reason" required></label>
+      <button>Create new version</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+
+<section class="grid2">
+  <div class="card">
+    <h2>Versions</h2>
+    <ul>{% for v in versions %}<li><a href="/plans/{{ v.id }}">v{{ v.version }}</a> · {{ v.status }}{% if v.superseded_by %} · replaced{% endif %}{% if v.id == p.id %} <b>(this)</b>{% endif %}</li>{% endfor %}</ul>
+    <p class="small muted">Rules {{ p.rules_version }} · model {{ p.model_version }}</p>
+  </div>
+  <div class="card">
+    <h2>History</h2>
+    <table class="audit small">
+      <tbody>{% for a in audit %}
+      <tr class="{{ 'refused' if a.outcome != 'ok' else '' }}"><td>{{ a.ts[11:] }}</td><td>{{ a.username }}</td><td>{{ a.action }}{% if a.outcome != 'ok' %} <b>({{ a.outcome }})</b>{% endif %}</td><td>{% if a.to_status %}{{ a.from_status or 'new' }} → {{ a.to_status }}{% endif %}</td><td>{{ a.detail }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

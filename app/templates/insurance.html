@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>X-ray follow-ups</h1>
+<p class="muted">Lines on current plans whose required X-ray is missing, deferred, or not checked.</p>
+<table>
+  <thead><tr><th>Plan</th><th>Patient</th><th>Tooth</th><th>Procedure</th><th>Needs</th><th>Status</th><th>Reason</th><th>Plan status</th></tr></thead>
+  <tbody>{% for f in followups %}
+    <tr><td><a href="/plans/{{ f.plan_id }}">#{{ f.plan_id }}</a></td><td>{{ f.patient_name }}</td><td class="num">{{ f.tooth or '—' }}</td>
+      <td>{{ f.procedure }}</td><td>{{ f.xray_required or '?' }}</td><td><span class="x x-{{ f.xray_status|replace(' ', '-') }}">{{ f.xray_status }}</span></td>
+      <td>{{ f.xray_note or '' }}</td><td>{{ f.status }}</td></tr>
+  {% else %}<tr><td colspan="8" class="muted">No open X-ray follow-ups.</td></tr>{% endfor %}</tbody>
+</table>
+
+<h2>X-ray rules</h2>
+{% if rules %}
+<p class="small muted">Version {{ rules.version }} · X-rays older than {{ rules.max_age_days }} days do not count · owned by the insurance specialist (<code>config/xray_rules.json</code>)</p>
+<table class="narrow"><thead><tr><th>Procedure</th><th>Required X-ray</th><th>Per tooth</th></tr></thead>
+<tbody>{% for proc, r in rules.rules.items() %}<tr><td>{{ proc }}</td><td>{{ r.xray }}</td><td>{{ 'yes' if r.per_tooth else 'no' }}</td></tr>{% endfor %}</tbody></table>
+{% else %}<div class="banner err">The rules file cannot be read. Every plan line shows “check not done”.</div>{% endif %}
+{% endblock %}

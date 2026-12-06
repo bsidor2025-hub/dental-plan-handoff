@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Coordinator queue</h1>
+<p class="muted">Confirmed plans arrive here exactly as the dentist confirmed them. Teeth and procedures are locked; add prices only.</p>
+{% for p, items in plans %}
+<section class="card {% if p.status == Status.DELIVERY_FAILED %}failed{% endif %}">
+  <div class="row-between">
+    <h2>Plan #{{ p.id }} v{{ p.version }} · {{ p.patient_name }}</h2>
+    <span class="status s-{{ p.status|replace(' ', '-')|lower }}">{{ p.status }}</span>
+  </div>
+  {% if p.superseded_by %}<div class="banner warn">Being corrected: replaced by a new version that the dentist must confirm. Do not present this version to the patient.</div>{% endif %}
+  {% if p.status == Status.DELIVERY_FAILED %}
+    <div class="banner err">Delivery failed after {{ p.delivery_attempts }} attempts.
+      <form method="post" action="/plans/{{ p.id }}/retry" class="inline"><button>Retry delivery</button></form></div>
+  {% endif %}
+  <p class="small muted">Confirmed by {{ p.confirmed_by }} at {{ p.confirmed_at }}</p>
+  <table>
+    <thead><tr><th>Tooth</th><th>Procedure</th><th>X-ray</th><th>Price</th></tr></thead>
+    <tbody>{% for it in items %}
+      <tr><td class="num">{{ it.tooth if it.tooth is not none else '—' }}</td><td>{{ it.procedure }}</td>
+        <td>{{ it.xray_status }}{% if it.xray_note %} · “{{ it.xray_note }}”{% endif %}</td>
+        <td>{% if p.status == Status.DELIVERED and not p.superseded_by and user.role == Role.COORDINATOR %}
+          <form method="post" action="/items/{{ it.id }}/price" class="mini"><input name="price" size="7" value="{{ '%.2f'|format(it.price) if it.price is not none else '' }}"><button>Save</button></form>
+        {% else %}{{ '%.2f'|format(it.price) if it.price is not none else '' }}{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+</section>
+{% else %}<p class="muted">Nothing in the queue yet.</p>{% endfor %}
+{% endblock %}

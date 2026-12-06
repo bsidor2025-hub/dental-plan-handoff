@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Demo switches</h1>
+<p class="muted">Simulate outages to show the exception paths. These exist only in the prototype.</p>
+<form method="post" action="/demo" class="card stack narrow">
+  <label><input type="checkbox" name="queue_down" value="1" {% if adapter.down %}checked{% endif %}> Coordinator queue unreachable (delivery fails after 3 attempts)</label>
+  <label><input type="checkbox" name="xrays_down" value="1" {% if adapter.xrays_down %}checked{% endif %}> X-ray inventory unreachable (check not done)</label>
+  <label><input type="checkbox" name="rules_down" value="1" {% if svc.rules_down %}checked{% endif %}> X-ray rules file unavailable (check not done)</label>
+  <button class="primary">Apply</button>
+</form>
+{% endblock %}

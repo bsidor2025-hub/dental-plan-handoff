@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>New dictation</h1>
+<p class="muted">Type the dentist's dictation as it was said. The audio path is out of scope for this prototype (FR-01 typed path).</p>
+<form method="post" action="/dictation" class="card stack">
+  <label>Patient
+    <select name="patient_id">{% for p in patients %}<option value="{{ p.id }}">{{ p.id }} · {{ p.name }}</option>{% endfor %}</select>
+  </label>
+  <label>Visit ID <input name="visit_id" value="V-{{ range(1000, 9999)|random }}"></label>
+  <label>Dictation
+    <textarea name="text" rows="6" required placeholder="Tooth 14 needs a crown. Filling on 3, two surfaces."></textarea>
+  </label>
+  <button class="primary">Create draft plan</button>
+</form>
+<details class="card"><summary>Sample dictations to try</summary>
+  <ul class="samples">
+    <li><b>S1 no treatment:</b> Routine exam. Everything looks good, no treatment today. See her in six months.</li>
+    <li><b>S2 missing X-ray</b> (patient P001): Crown on tooth 14.</li>
+    <li><b>S3 correction:</b> Tooth 2, no, 3 needs a crown. Also a filling on 30.</li>
+  </ul>
+</details>
+{% endblock %}

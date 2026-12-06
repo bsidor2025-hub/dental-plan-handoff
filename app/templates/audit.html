@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Audit log</h1>
+<p class="muted">Append-only. Every action, including refused ones, with the rule and model versions in force.</p>
+<table class="audit small">
+  <thead><tr><th>Time</th><th>User</th><th>Role</th><th>Plan</th><th>Action</th><th>Outcome</th><th>Status change</th><th>Detail</th><th>Rules</th><th>Model</th></tr></thead>
+  <tbody>{% for a in rows %}
+    <tr class="{{ 'refused' if a.outcome != 'ok' else '' }}"><td>{{ a.ts }}</td><td>{{ a.username }}</td><td>{{ a.role }}</td>
+      <td>{% if a.plan_id %}<a href="/plans/{{ a.plan_id }}">#{{ a.plan_id }}</a>{% endif %}</td><td>{{ a.action }}</td><td>{{ a.outcome }}</td>
+      <td>{% if a.to_status %}{{ a.from_status or 'new' }} → {{ a.to_status }}{% endif %}</td><td>{{ a.detail }}</td>
+      <td>{{ a.rules_version or '' }}</td><td>{{ a.model_version or '' }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% endblock %}
