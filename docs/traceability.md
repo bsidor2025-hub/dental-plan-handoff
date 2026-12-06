@@ -1,0 +1,26 @@
+# Requirements traceability
+
+Planned = Assignment 2 baseline. Status is what the prototype actually does today.
+
+| Req | Requirement (short) | Status | Implementation | Evidence |
+|---|---|---|---|---|
+| FR-01 | Capture dictation (audio or typed) | **Partial**: typed only | `/dictation` form | `test_web.py` |
+| FR-02 | Draft plan, each line linked to its words | Done | `extraction/`, `verify` | `test_extraction.py`, eval: 29/31 lines correct |
+| FR-03 | Flag unclear items, don't guess | Done, **one known miss** | offline correction/uncertainty patterns, K2 | eval D03, D12, D13, D14, D18 flagged; **D17 unsafe** |
+| FR-04 | X-ray rules check and alert | Done | `xray_rules.py` | `test_xray_rules.py` (S2 and its negative) |
+| FR-05 | Only the dentist confirms | Done | `PlanService.confirm` | `test_authority.py` |
+| FR-06 | Confirmed plan to coordinator; no-treatment stays in file | Done (mock queue) | `deliver`, `adapter.py` | `test_delivery.py` (field-by-field, S1) |
+| FR-07 | Lock on confirmation; correction = new version | Done | `reopen` | `test_lock_and_audit.py` |
+| FR-08 | Attach required X-rays for pre-authorization | **Partial**: plan carries the X-ray status and deferral reason; no image attached | `payload` | `test_xray_rules.py` |
+| NFR-01 | Patient data only in approved systems; BAA | **Partial**: boundary enforced in code; no BAA, so synthetic data only | `claude.py` | `test_boundaries.py` |
+| NFR-02 | Logged-in staff only; 2-minute screen lock | Done at demo level (no passwords) | `current_user`, `base.html` | `test_web.py` |
+| NFR-03 | Role permissions; refusals logged | Done | `PERMISSIONS` | `test_authority.py` |
+| NFR-04 | Line-to-words link; full history | Done | K2, audit | `test_lock_and_audit.py` |
+| NFR-05 | One status per plan | Done | `Status`, `_status_for` | `test_lock_and_audit.py` |
+| NFR-06 | Practice numbering and names; confirm in ≤60 s | **Partial**: numbering and names done; 60 s not measured with a dentist | `vocab.py`, `plan.html` | — |
+| NFR-07 | Draft ≤30 s; X-ray check ≤10 s | Offline: under 0.01 s. Claude: **not measured** (no API key used) | eval timing | `eval/results/offline.md` |
+| NFR-08 | AI only records what was said | Done | K2 rejects lines without matching words | `test_claude_output_is_verified_by_k2` |
+| NFR-09 | Only a dentist action confirms | Done | | `test_no_automatic_or_timeout_confirmation` |
+| NFR-10 | Rule/AI changes owned and re-tested | **Partial**: versions recorded on every plan and audit row; CI re-runs eval; no approval workflow | `xray_rules.json` version | CI workflow |
+| NFR-11 | Synthetic test data only | Done | `data/synthetic/` | `test_boundaries.py` |
+| NFR-12 | 99% availability; paper fallback | **Not built** (single machine). Delivery retry and Delivery failed are built | `deliver` | `test_delivery.py` |
