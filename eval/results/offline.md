@@ -1,11 +1,11 @@
 # Extraction evaluation: `offline-patterns-1.0`
 
-Run 2026-12-06 on 20 synthetic dictations (`eval/dictations.json`).
+Run 2026-12-06 on 24 synthetic dictations (`eval/dictations.json`).
 
 | Metric | Count |
 |---|---|
-| Expected plan lines | 31 |
-| Correct | 29 |
+| Expected plan lines | 38 |
+| Correct | 36 |
 | Flagged for the dentist (safe) | 2 |
 | Missed | 0 |
 | **Wrong and not flagged (unsafe)** | **1** |
@@ -34,3 +34,7 @@ Run 2026-12-06 on 20 synthetic dictations (`eval/dictations.json`).
 | D18 | correction phrase | extraction - [FLAG] | extraction - [FLAG] | ok |
 | D19 | longer visit | crown 14; filling 15; bridge 29; bridge 31 | crown 14; filling 15; bridge 29; bridge 31 | ok |
 | D20 | measurement numbers | scaling and root planing -; filling 12 | scaling and root planing -; filling 12 | ok |
+| D21 | speech: no punctuation | crown 14; filling 3 | crown 14; filling 3 | ok |
+| D22 | speech: correction | crown - [FLAG] | crown - [FLAG] | ok |
+| D23 | speech: homophone | crown - [FLAG] | crown - [FLAG] | ok |
+| D24 | speech: run-on | root canal 19; crown 19; filling 20 | root canal 19; crown 19; filling 20 | ok |

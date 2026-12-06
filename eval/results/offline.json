@@ -1,8 +1,8 @@
 {
   "extractor": "offline-patterns-1.0",
   "totals": {
-    "expected": 31,
-    "correct": 29,
+    "expected": 38,
+    "correct": 36,
     "flagged": 2,
     "missed": 0,
     "wrong_unflagged": 1,
@@ -203,6 +203,46 @@
       "id": "D20",
       "expected": 2,
       "correct": 2,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D21",
+      "expected": 2,
+      "correct": 2,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D22",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D23",
+      "expected": 1,
+      "correct": 1,
+      "flagged": 0,
+      "missed": 0,
+      "wrong_unflagged": 0,
+      "extra_flagged": 0,
+      "error": null
+    },
+    {
+      "id": "D24",
+      "expected": 3,
+      "correct": 3,
       "flagged": 0,
       "missed": 0,
       "wrong_unflagged": 0,
