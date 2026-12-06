@@ -1,5 +1,4 @@
-"""The screens end to end through HTTP: sign-in, screen lock, the three scenarios, refusals shown to the user."""
-import time
+"""The screens end to end through HTTP: sign-in, the three scenarios, refusals shown to the user."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,8 +9,8 @@ from app.main import create_app
 
 @pytest.fixture
 def make_client(tmp_path):
-    def _make(idle=120):
-        app = create_app(tmp_path / "web.db", idle_seconds=idle, extractor=OfflineExtractor())
+    def _make():
+        app = create_app(tmp_path / "web.db", extractor=OfflineExtractor())
         return app, TestClient(app)
     return _make
 
@@ -26,14 +25,6 @@ def test_pages_require_sign_in(make_client):
     r = c.get("/", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/login"
 
-
-def test_screen_locks_after_idle(make_client):
-    _, c = make_client(idle=1)
-    login(c, "dr.patel")
-    assert c.get("/").status_code == 200
-    time.sleep(1.2)
-    r = c.get("/", follow_redirects=False)
-    assert r.headers["location"] == "/login?locked=1"
 
 
 def test_s3_end_to_end_through_screens(make_client):
@@ -85,20 +76,3 @@ def test_audit_and_insurance_pages_render(make_client):
     assert "X-ray rules" in c.get("/insurance").text
     assert "Audit log" in c.get("/audit").text
 
-
-def test_keepalive_while_dictating_prevents_lock(make_client):
-    """The dictation page pings every 30 s while listening, so a long dictation doesn't lock the screen."""
-    _, c = make_client(idle=1)
-    login(c, "hyg.ana")
-    for _ in range(3):
-        time.sleep(0.6)
-        assert c.post("/keepalive").json() == {"ok": True}
-    assert c.get("/dictation/new", follow_redirects=False).status_code == 200
-
-
-def test_keepalive_does_not_revive_a_locked_session(make_client):
-    _, c = make_client(idle=1)
-    login(c, "hyg.ana")
-    time.sleep(1.2)
-    r = c.post("/keepalive", follow_redirects=False)
-    assert r.headers["location"] == "/login?locked=1"

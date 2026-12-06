@@ -40,7 +40,7 @@ flowchart LR
 | K2 Each line cites its words; the tooth and procedure must be in them | `app/extraction/base.py` `verify` | `tests/test_extraction.py` |
 | K3 A plan is marked reviewed only by the dentist, or by the hygienist naming the dentist who authorized it; never with anything open | `PlanService.mark_reviewed` | `tests/test_authority.py` |
 | K4 Lock when reviewed; corrections create a new version | `PlanService.reopen` | `tests/test_lock_and_audit.py` |
-| K5 Role permissions and 2-minute screen lock | `PERMISSIONS`, `main.current_user` | `tests/test_authority.py`, `tests/test_web.py` |
+| K5 Role permissions; signed-in staff only | `PERMISSIONS`, `main.current_user` | `tests/test_authority.py`, `tests/test_web.py` |
 | K6 Append-only audit and change history (who, when, before, after, versions) | `audit` table triggers, `PlanService._log` | `tests/test_lock_and_audit.py`, `tests/test_change_history.py` |
 
 ## Plan status

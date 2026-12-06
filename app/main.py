@@ -5,7 +5,6 @@ Run:  uvicorn app.main:app --reload
 import difflib
 import os
 import secrets
-import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -26,8 +25,7 @@ HERE = Path(__file__).resolve().parent
 
 
 class LoginRequired(Exception):
-    def __init__(self, locked: bool = False):
-        self.locked = locked
+    """No signed-in user; the handler sends the browser to the sign-in page."""
 
 
 def _int_or_none(v: str | None) -> int | None:
@@ -69,9 +67,8 @@ def word_diff(heard: str | None, submitted: str) -> list[tuple[str, str]]:
     return out
 
 
-def create_app(db_path: str | Path | None = None, idle_seconds: int | None = None, extractor=None) -> FastAPI:
+def create_app(db_path: str | Path | None = None, extractor=None) -> FastAPI:
     db_path = db_path or os.environ.get("DPH_DB", ROOT / "data" / "app.db")
-    idle = idle_seconds if idle_seconds is not None else int(os.environ.get("DPH_IDLE_SECONDS", "120"))
     conn = connect(db_path)
     seed(conn, ROOT / "data" / "synthetic" / "seed.json")
     adapter = MockPracticeAdapter(conn)
@@ -85,24 +82,19 @@ def create_app(db_path: str | Path | None = None, idle_seconds: int | None = Non
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.globals.update(Status=Status, Role=Role, PROCEDURES=list(PROCEDURES), FULL_MOUTH=FULL_MOUTH,
-                                 idle_seconds=idle, DENTISTS=dentists(),
+                                 DENTISTS=dentists(),
                                  NAMES={u.username: u.name for u in [*DEMO_USERS.values()]} | {"system": "System"})
 
-    # ---------- session and screen lock (K5, NFR-02) ----------
+    # ---------- session (K5, NFR-02) ----------
     def current_user(request: Request) -> User:
-        token = request.cookies.get("dph_session")
-        s = sessions.get(token or "")
+        s = sessions.get(request.cookies.get("dph_session") or "")
         if s is None:
             raise LoginRequired()
-        if time.monotonic() - s["last"] > idle:
-            sessions.pop(token, None)
-            raise LoginRequired(locked=True)
-        s["last"] = time.monotonic()
         return DEMO_USERS[s["user"]]
 
     @app.exception_handler(LoginRequired)
     async def _login(request: Request, exc: LoginRequired):
-        return RedirectResponse("/login?locked=1" if exc.locked else "/login", status_code=303)
+        return RedirectResponse("/login", status_code=303)
 
     def render(request: Request, name: str, user: User | None, **ctx):
         ctx.update(user=user, msg=request.query_params.get("msg"), error=request.query_params.get("error"),
@@ -125,24 +117,18 @@ def create_app(db_path: str | Path | None = None, idle_seconds: int | None = Non
 
     # ---------- sign-in ----------
     @app.get("/login", response_class=HTMLResponse)
-    def login_page(request: Request, locked: int = 0):
-        return render(request, "login.html", None, users=DEMO_USERS.values(), locked=locked)
+    def login_page(request: Request):
+        return render(request, "login.html", None, users=DEMO_USERS.values())
 
     @app.post("/login")
     def login(username: str = Form(...)):
         if username not in DEMO_USERS:
             return back("/login", error="Unknown user")
         token = secrets.token_urlsafe(24)
-        sessions[token] = {"user": username, "last": time.monotonic()}
+        sessions[token] = {"user": username}
         resp = RedirectResponse("/", status_code=303)
         resp.set_cookie("dph_session", token, httponly=True, samesite="strict")
         return resp
-
-    @app.post("/keepalive")
-    def keepalive(request: Request):
-        """Sent every 30 s by the dictation page while Dictate is listening (NFR-02 lock paused, not removed)."""
-        current_user(request)
-        return {"ok": True}
 
     @app.post("/logout")
     def logout(request: Request):

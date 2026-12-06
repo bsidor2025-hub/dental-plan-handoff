@@ -1,8 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="card narrow">
-  <h1>{% if locked %}Screen locked{% else %}Sign in{% endif %}</h1>
-  {% if locked %}<p class="muted">The screen locked after a period without activity. Sign in again to continue.</p>{% endif %}
+  <h1>Sign in</h1>
   <p class="muted">Demo sign-in: pick a staff member. The prototype has no passwords (see README, Known limitations).</p>
   <form method="post" action="/login" class="stack">
     <select name="username">

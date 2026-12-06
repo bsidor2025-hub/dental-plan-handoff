@@ -54,16 +54,7 @@
     rec.continuous = true;
     rec.interimResults = true;
     let listening = false;
-    let keepalive = null;
-    // Tell the server the session is in use while the dentist speaks, so it doesn't lock mid-dictation.
-    const ping = () => fetch("/keepalive", {method: "POST", credentials: "same-origin"});
-    const setListening = (on) => {
-      listening = on;
-      window.dphDictating = on;
-      clearInterval(keepalive);
-      if (on) keepalive = setInterval(ping, 30000);
-      else if (window.dphActivity) window.dphActivity();
-    };
+    const setListening = (on) => { listening = on; };
 
     const append = (el, words) => {
       words = words.trim();
