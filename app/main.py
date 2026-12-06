@@ -2,6 +2,7 @@
 
 Run:  uvicorn app.main:app --reload
 """
+import difflib
 import os
 import secrets
 import time
@@ -48,6 +49,23 @@ def highlight(text: str, items) -> list[tuple[str, int | None]]:
         pos = e
     if pos < len(text):
         out.append((text[pos:], None))
+    return out
+
+
+def word_diff(heard: str | None, submitted: str) -> list[tuple[str, str]]:
+    """Words the hygienist changed after speech capture: ('same'|'removed'|'added', text)."""
+    if not heard:
+        return []
+    a, b = heard.split(), submitted.split()
+    out = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=[w.lower() for w in a], b=[w.lower() for w in b]).get_opcodes():
+        if op == "equal":
+            out.append(("same", " ".join(b[j1:j2])))
+        else:
+            if i2 > i1:
+                out.append(("removed", " ".join(a[i1:i2])))
+            if j2 > j1:
+                out.append(("added", " ".join(b[j1:j2])))
     return out
 
 
@@ -142,10 +160,11 @@ def create_app(db_path: str | Path | None = None, idle_seconds: int | None = Non
 
     @app.post("/dictation")
     def submit_dictation(request: Request, patient_id: str = Form(...), visit_id: str = Form(...),
-                         text: str = Form(...)):
+                         text: str = Form(...), raw_transcript: str = Form("")):
         user = current_user(request)
         try:
-            pid = svc.submit_dictation(user, patient_id, visit_id.strip() or "visit", text, app.state.extractor)
+            pid = svc.submit_dictation(user, patient_id, visit_id.strip() or "visit", text, app.state.extractor,
+                                       raw_transcript=raw_transcript)
         except (Refused, ValueError) as exc:
             return back("/dictation/new", error=str(exc))
         return back(f"/plans/{pid}", msg="Draft plan created. Check each line against the highlighted words.")
@@ -162,6 +181,7 @@ def create_app(db_path: str | Path | None = None, idle_seconds: int | None = Non
         src = svc.source(p["source_id"])
         return render(request, "plan.html", user, p=p, items=items, src=src,
                       pieces=highlight(src["text"], items), issues=svc.open_issues(plan_id),
+                      diff=word_diff(src["raw_transcript"], src["text"]),
                       versions=svc.versions(p["group_id"]), audit=svc.audit_for(plan_id),
                       patient=svc.conn.execute("SELECT * FROM patients WHERE id=?", (p["patient_id"],)).fetchone())
 

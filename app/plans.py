@@ -29,6 +29,10 @@ PERMISSIONS: dict[Role, set[str]] = {
 
 MAX_DELIVERY_ATTEMPTS = 3
 
+CAPTURE_SPEECH = "speech, unedited"
+CAPTURE_EDITED = "speech, then edited"
+CAPTURE_TYPED = "typed"
+
 
 class Refused(Exception):
     """The user's role or the plan's status does not allow this action."""
@@ -178,21 +182,38 @@ class PlanService:
                           (rules.version if rules else "unavailable", plan_id))
 
     # ---------- C1 capture -> C3 -> C4 -> C5 ----------
+    @staticmethod
+    def capture_method(text: str, raw_transcript: str | None) -> str:
+        """How the dictation got into the system. Decided by the server, not the browser's claim."""
+        if not (raw_transcript or "").strip():
+            return CAPTURE_TYPED
+        norm = lambda t: " ".join(t.split()).lower()
+        return CAPTURE_SPEECH if norm(raw_transcript) == norm(text) else CAPTURE_EDITED
+
     def submit_dictation(self, user: User, patient_id: str, visit_id: str, text: str,
-                         extractor: Extractor) -> int:
+                         extractor: Extractor, raw_transcript: str | None = None) -> int:
         self._require(user, "submit_dictation")
         if not text.strip():
             raise ValueError("The dictation is empty.")
         if not self.conn.execute("SELECT 1 FROM patients WHERE id=?", (patient_id,)).fetchone():
             raise ValueError(f"Unknown patient '{patient_id}'.")
+        method = self.capture_method(text, raw_transcript)
         cur = self.conn.execute(
-            "INSERT INTO sources (patient_id, visit_id, text, created_by, created_at) VALUES (?,?,?,?,?)",
-            (patient_id, visit_id, text, user.username, _now()))
+            "INSERT INTO sources (patient_id, visit_id, text, created_by, created_at, raw_transcript, capture_method)"
+            " VALUES (?,?,?,?,?,?,?)",
+            (patient_id, visit_id, text, user.username, _now(),
+             raw_transcript.strip() if method != CAPTURE_TYPED else None, method))
         source_id = cur.lastrowid
         result = extractor.extract(text)
         items = verify(text, result.items)
-        note = (f"AI extraction failed ({result.error}). Enter the plan lines by hand and check them "
-                "against the dictation." if result.error else None)
+        notes = []
+        if method == CAPTURE_EDITED:
+            notes.append(f"The dictation was edited by {user.username} after speech capture. Compare the highlighted "
+                         "changes with what you said, then clear this note.")
+        if result.error:
+            notes.append(f"AI extraction failed ({result.error}). Enter the plan lines by hand and check them "
+                         "against the dictation.")
+        note = " ".join(notes) or None
         cur = self.conn.execute(
             "INSERT INTO plans (version, patient_id, visit_id, source_id, status, note, model_version, created_at)"
             " VALUES (1,?,?,?,?,?,?,?)",
@@ -209,7 +230,7 @@ class PlanService:
         self.conn.execute("UPDATE plans SET status=? WHERE id=?", (initial.value, plan_id))
         flagged = sum(1 for c in items if c.flag)
         self._log(user, "plan created from dictation", plan_id, to_status=initial.value,
-                  detail=f"{len(items)} lines, {flagged} flagged, {result.seconds:.2f}s"
+                  detail=f"captured: {method}; {len(items)} lines, {flagged} flagged, {result.seconds:.2f}s"
                          + (f"; extraction error: {result.error}" if result.error else ""))
         return plan_id
 

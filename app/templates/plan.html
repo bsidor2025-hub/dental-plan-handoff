@@ -25,7 +25,17 @@
   <div class="card">
     <h2>Dictation <small class="muted">(kept unchanged)</small></h2>
     <p class="transcript">{% for text, n in pieces %}{% if n %}<mark title="Line {{ n }}">{{ text }}<sup>{{ n }}</sup></mark>{% else %}{{ text }}{% endif %}{% endfor %}</p>
-    <p class="muted small">Highlighted words are the source of each plan line. Taken by {{ src.created_by }} at {{ src.created_at }}.</p>
+    {% if src.capture_method == 'speech, unedited' %}
+      <p class="capture c-speech">🎤 Captured by speech recognition, not edited. These are the words the dentist said.</p>
+    {% elif src.capture_method == 'speech, then edited' %}
+      <div class="capture c-edited">✏️ Captured by speech, then <b>edited by {{ src.created_by }}</b>. Changes from what speech recognition heard:
+        <p class="diff">{% for op, words in diff %}{% if op == 'removed' %}<del title="heard">{{ words }}</del>{% elif op == 'added' %}<ins title="typed">{{ words }}</ins>{% else %}{{ words }}{% endif %} {% endfor %}</p>
+        <details><summary>Full text speech recognition heard</summary><p class="small">{{ src.raw_transcript }}</p></details>
+      </div>
+    {% else %}
+      <p class="capture c-typed">⌨️ Typed by {{ src.created_by }}, not captured from speech. Check it against what you said.</p>
+    {% endif %}
+    <p class="muted small">Highlighted words are the source of each plan line. Submitted by {{ src.created_by }} at {{ src.created_at }}.</p>
   </div>
 
   <div class="card">

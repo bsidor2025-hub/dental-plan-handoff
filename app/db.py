@@ -13,7 +13,9 @@ CREATE TABLE IF NOT EXISTS xrays (           -- mock X-ray inventory read throug
 );
 CREATE TABLE IF NOT EXISTS sources (         -- C2: the dictation, kept unchanged
     id INTEGER PRIMARY KEY, patient_id TEXT NOT NULL, visit_id TEXT NOT NULL,
-    text TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL
+    text TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+    raw_transcript TEXT,                     -- what the speech recognizer heard, before any edit
+    capture_method TEXT NOT NULL DEFAULT 'typed'
 );
 CREATE TRIGGER IF NOT EXISTS sources_immutable BEFORE UPDATE ON sources
 BEGIN SELECT RAISE(ABORT, 'sources are kept unchanged'); END;
@@ -56,6 +58,10 @@ def connect(path: str | Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(sources)")}
+    if "raw_transcript" not in cols:  # databases created before speech capture
+        conn.execute("ALTER TABLE sources ADD COLUMN raw_transcript TEXT")
+        conn.execute("ALTER TABLE sources ADD COLUMN capture_method TEXT NOT NULL DEFAULT 'typed'")
     return conn
 
 

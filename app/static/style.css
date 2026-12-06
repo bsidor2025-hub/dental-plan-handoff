@@ -42,3 +42,8 @@ mark { background:#d6ecf5; padding:1px 2px; border-radius:3px; } mark sup { colo
 .issues { color:var(--err); margin:0 0 12px; padding-left:20px; } .okline { color:var(--ok); font-weight:600; }
 .muted { color:var(--muted); } .small { font-size:12.5px; }
 .samples li { margin:6px 0; } .reopen { margin-top:14px; } .reopen summary { cursor:pointer; color:var(--brand); }
+.dictate-bar { display:flex; gap:12px; align-items:center; }
+.capture { padding:7px 10px; border-radius:6px; margin:8px 0; font-size:13.5px; }
+.c-speech { background:#e3f4ea; color:var(--ok); } .c-edited { background:var(--flag); color:#6b4a00; } .c-typed { background:#eceff3; color:var(--ink); }
+.capture summary { cursor:pointer; margin-top:4px; }
+.diff { font-size:15px; margin:6px 0; } .diff del { background:#fde2e0; color:var(--err); } .diff ins { background:#d6f0de; color:var(--ok); text-decoration:none; font-weight:700; }
