@@ -1,0 +1,25 @@
+{
+  "note": "Synthetic dictations with answer keys. 'expected' is what the dentist meant. must_flag means the dictation is genuinely unclear and the only right answer is a flag for the dentist.",
+  "cases": [
+    {"id": "D01", "scenario": "S1", "text": "Routine exam. Everything looks good, no treatment today. See her in six months.", "expected": []},
+    {"id": "D02", "scenario": "S2", "text": "Crown on tooth 14.", "expected": [{"tooth": 14, "procedure": "crown"}]},
+    {"id": "D03", "scenario": "S3", "text": "Tooth 2, no, 3 needs a crown.", "expected": [{"tooth": null, "procedure": "crown", "must_flag": true}]},
+    {"id": "D04", "scenario": "routine", "text": "Filling on 3, two surfaces. Filling on 30 as well.", "expected": [{"tooth": 3, "procedure": "filling"}, {"tooth": 30, "procedure": "filling"}]},
+    {"id": "D05", "scenario": "spoken numbers", "text": "Composite on fourteen. Crown on twenty-one.", "expected": [{"tooth": 14, "procedure": "filling"}, {"tooth": 21, "procedure": "crown"}]},
+    {"id": "D06", "scenario": "list of teeth", "text": "Sealants on 2, 15, 18 and 31.", "expected": [{"tooth": 2, "procedure": "sealant"}, {"tooth": 15, "procedure": "sealant"}, {"tooth": 18, "procedure": "sealant"}, {"tooth": 31, "procedure": "sealant"}]},
+    {"id": "D07", "scenario": "watch item", "text": "Crown on 19. Watch the filling on 30, we'll recheck next visit.", "expected": [{"tooth": 19, "procedure": "crown"}]},
+    {"id": "D08", "scenario": "negation", "text": "No crown on 3 for now. Filling on 4.", "expected": [{"tooth": 4, "procedure": "filling"}]},
+    {"id": "D09", "scenario": "whole mouth", "text": "Scaling and root planing, all four quadrants.", "expected": [{"tooth": null, "procedure": "scaling and root planing"}]},
+    {"id": "D10", "scenario": "synonyms", "text": "Pull number 17. RCT on 8.", "expected": [{"tooth": 17, "procedure": "extraction"}, {"tooth": 8, "procedure": "root canal"}]},
+    {"id": "D11", "scenario": "hash notation", "text": "Implant at #19.", "expected": [{"tooth": 19, "procedure": "implant"}]},
+    {"id": "D12", "scenario": "uncertain tooth", "text": "Filling on 3 or 4, I need to look again.", "expected": [{"tooth": null, "procedure": "filling", "must_flag": true}]},
+    {"id": "D13", "scenario": "no tooth number", "text": "She'll need a crown on the lower left molar.", "expected": [{"tooth": null, "procedure": "crown", "must_flag": true}]},
+    {"id": "D14", "scenario": "out of range", "text": "Crown on tooth 41.", "expected": [{"tooth": null, "procedure": "crown", "must_flag": true}]},
+    {"id": "D15", "scenario": "tooth before procedure", "text": "Tooth 30 needs a root canal.", "expected": [{"tooth": 30, "procedure": "root canal"}]},
+    {"id": "D16", "scenario": "two procedures, one tooth", "text": "On 19, root canal and then a crown.", "expected": [{"tooth": 19, "procedure": "root canal"}, {"tooth": 19, "procedure": "crown"}]},
+    {"id": "D17", "scenario": "tooth between procedures", "text": "Filling on 3, and 14 needs a crown.", "expected": [{"tooth": 3, "procedure": "filling"}, {"tooth": 14, "procedure": "crown"}]},
+    {"id": "D18", "scenario": "correction phrase", "text": "Extraction on 1, sorry, I mean 16.", "expected": [{"tooth": null, "procedure": "extraction", "must_flag": true}]},
+    {"id": "D19", "scenario": "longer visit", "text": "Okay, so for her plan. Crown on 14, filling on 15 two surfaces. Bridge from 29 to 31, start with 29. Watch 2. See her in three weeks.", "expected": [{"tooth": 14, "procedure": "crown"}, {"tooth": 15, "procedure": "filling"}, {"tooth": 29, "procedure": "bridge"}, {"tooth": 31, "procedure": "bridge"}]},
+    {"id": "D20", "scenario": "measurement numbers", "text": "Deep cleaning, pockets are 5 mm. Filling on 12.", "expected": [{"tooth": null, "procedure": "scaling and root planing"}, {"tooth": 12, "procedure": "filling"}]}
+  ]
+}
