@@ -1,0 +1,14 @@
+{
+  "version": "2026-12-06.1",
+  "owner": "Insurance specialist",
+  "note": "Which X-ray an insurer needs before pre-authorizing each procedure. Synthetic example rules for the prototype; the practice's insurance specialist owns and approves the real ones (NFR-10).",
+  "max_age_days": 365,
+  "rules": {
+    "crown":                    {"xray": "periapical", "per_tooth": true},
+    "bridge":                   {"xray": "periapical", "per_tooth": true},
+    "root canal":               {"xray": "periapical", "per_tooth": true},
+    "extraction":               {"xray": "periapical", "per_tooth": true},
+    "implant":                  {"xray": "periapical", "per_tooth": true},
+    "scaling and root planing": {"xray": "full-mouth series", "per_tooth": false}
+  }
+}
