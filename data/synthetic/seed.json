@@ -1,0 +1,17 @@
+{
+  "note": "Synthetic patients and X-rays for the prototype. No real patient data (NFR-11).",
+  "patients": [
+    {"id": "P001", "name": "Alex Morgan (synthetic)", "dob": "1981-03-14"},
+    {"id": "P002", "name": "Jamie Chen (synthetic)", "dob": "1975-11-02"},
+    {"id": "P003", "name": "Riley Brooks (synthetic)", "dob": "1990-07-21"},
+    {"id": "P004", "name": "Casey Nguyen (synthetic)", "dob": "1968-01-30"},
+    {"id": "P005", "name": "Taylor Diaz (synthetic)", "dob": "2001-09-09"}
+  ],
+  "xrays": [
+    {"patient_id": "P001", "kind": "bitewing", "tooth": null, "taken_on": "2026-06-10"},
+    {"patient_id": "P002", "kind": "periapical", "tooth": 30, "taken_on": "2026-10-01"},
+    {"patient_id": "P002", "kind": "periapical", "tooth": 14, "taken_on": "2024-02-11"},
+    {"patient_id": "P003", "kind": "full-mouth series", "tooth": null, "taken_on": "2026-03-05"},
+    {"patient_id": "P004", "kind": "periapical", "tooth": 19, "taken_on": "2026-11-20"}
+  ]
+}

@@ -1,0 +1,73 @@
+"""SQLite storage: C2 source store, C5 plan record, C8 audit log, and the mock practice data."""
+import json
+import sqlite3
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS patients (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, dob TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS xrays (           -- mock X-ray inventory read through C7
+    id INTEGER PRIMARY KEY, patient_id TEXT NOT NULL, kind TEXT NOT NULL,
+    tooth INTEGER, taken_on TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sources (         -- C2: the dictation, kept unchanged
+    id INTEGER PRIMARY KEY, patient_id TEXT NOT NULL, visit_id TEXT NOT NULL,
+    text TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS sources_immutable BEFORE UPDATE ON sources
+BEGIN SELECT RAISE(ABORT, 'sources are kept unchanged'); END;
+
+CREATE TABLE IF NOT EXISTS plans (           -- C5
+    id INTEGER PRIMARY KEY, group_id INTEGER, version INTEGER NOT NULL,
+    patient_id TEXT NOT NULL, visit_id TEXT NOT NULL, source_id INTEGER NOT NULL,
+    status TEXT NOT NULL, note TEXT,
+    rules_version TEXT, model_version TEXT,
+    confirmed_by TEXT, confirmed_at TEXT,
+    delivery_attempts INTEGER NOT NULL DEFAULT 0, delivered_at TEXT,
+    superseded_by INTEGER, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS items (
+    id INTEGER PRIMARY KEY, plan_id INTEGER NOT NULL, position INTEGER NOT NULL,
+    tooth INTEGER, procedure TEXT, excerpt_start INTEGER, excerpt_end INTEGER,
+    origin TEXT NOT NULL, flag TEXT,
+    xray_required TEXT, xray_status TEXT NOT NULL, xray_note TEXT,
+    price REAL
+);
+CREATE TABLE IF NOT EXISTS audit (           -- C8, append-only
+    id INTEGER PRIMARY KEY, ts TEXT NOT NULL, username TEXT NOT NULL, role TEXT NOT NULL,
+    action TEXT NOT NULL, outcome TEXT NOT NULL, plan_id INTEGER,
+    from_status TEXT, to_status TEXT, detail TEXT,
+    rules_version TEXT, model_version TEXT
+);
+CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit
+BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit
+BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
+
+CREATE TABLE IF NOT EXISTS coordinator_queue (  -- what the mock practice software received
+    id INTEGER PRIMARY KEY, plan_id INTEGER NOT NULL, payload TEXT NOT NULL, received_at TEXT NOT NULL
+);
+"""
+
+
+def connect(path: str | Path) -> sqlite3.Connection:
+    conn = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.executescript(SCHEMA)
+    return conn
+
+
+def seed(conn: sqlite3.Connection, seed_file: str | Path) -> None:
+    """Load synthetic patients and X-rays once (NFR-11: synthetic data only)."""
+    if conn.execute("SELECT COUNT(*) FROM patients").fetchone()[0]:
+        return
+    data = json.loads(Path(seed_file).read_text(encoding="utf-8"))
+    for p in data["patients"]:
+        conn.execute("INSERT INTO patients VALUES (?,?,?)", (p["id"], p["name"], p["dob"]))
+    for x in data["xrays"]:
+        conn.execute(
+            "INSERT INTO xrays (patient_id, kind, tooth, taken_on) VALUES (?,?,?,?)",
+            (x["patient_id"], x["kind"], x.get("tooth"), x["taken_on"]),
+        )
