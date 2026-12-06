@@ -84,3 +84,21 @@ def test_audit_and_insurance_pages_render(make_client):
     login(c, "ins.kim")
     assert "X-ray rules" in c.get("/insurance").text
     assert "Audit log" in c.get("/audit").text
+
+
+def test_keepalive_while_dictating_prevents_lock(make_client):
+    """The dictation page pings every 30 s while listening, so a long dictation doesn't lock the screen."""
+    _, c = make_client(idle=1)
+    login(c, "hyg.ana")
+    for _ in range(3):
+        time.sleep(0.6)
+        assert c.post("/keepalive").json() == {"ok": True}
+    assert c.get("/dictation/new", follow_redirects=False).status_code == 200
+
+
+def test_keepalive_does_not_revive_a_locked_session(make_client):
+    _, c = make_client(idle=1)
+    login(c, "hyg.ana")
+    time.sleep(1.2)
+    r = c.post("/keepalive", follow_redirects=False)
+    assert r.headers["location"] == "/login?locked=1"

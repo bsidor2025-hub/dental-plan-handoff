@@ -13,7 +13,7 @@ Planned = Assignment 2 baseline. Status is what the prototype actually does toda
 | FR-07 | Lock when reviewed; correction = new version | Done; a dentist's correction is sent at once | `reopen` | `test_lock_and_audit.py` |
 | FR-08 | Attach required X-rays for pre-authorization | **Partial**: plan carries the X-ray status and deferral reason; no image attached | `payload` | `test_xray_rules.py` |
 | NFR-01 | Patient data only in approved systems; BAA | **Partial**: AI boundary enforced in code; browser speech recognition sends audio to Microsoft/Google, outside any BAA; synthetic data only | `claude.py`, `dictation.html` | `test_boundaries.py` |
-| NFR-02 | Logged-in staff only; 2-minute screen lock | Done at demo level (no passwords) | `current_user`, `base.html` | `test_web.py` |
+| NFR-02 | Logged-in staff only; 2-minute screen lock | Done at demo level (no passwords). The lock pauses while Dictate is listening, so a long dictation doesn't lock the screen; it resumes when Dictate stops | `current_user`, `base.html` | `test_web.py` |
 | NFR-03 | Role permissions; refusals logged | Done | `PERMISSIONS` | `test_authority.py` |
 | NFR-04 | Line-to-words link; full history | Done: per-plan change history with who, when, before and after | K2, audit | `test_lock_and_audit.py`, `test_change_history.py` |
 | NFR-05 | One status per plan | Done | `Status`, `_status_for` | `test_lock_and_audit.py` |

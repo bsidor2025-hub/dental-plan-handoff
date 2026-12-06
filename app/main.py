@@ -138,6 +138,12 @@ def create_app(db_path: str | Path | None = None, idle_seconds: int | None = Non
         resp.set_cookie("dph_session", token, httponly=True, samesite="strict")
         return resp
 
+    @app.post("/keepalive")
+    def keepalive(request: Request):
+        """Sent every 30 s by the dictation page while Dictate is listening (NFR-02 lock paused, not removed)."""
+        current_user(request)
+        return {"ok": True}
+
     @app.post("/logout")
     def logout(request: Request):
         sessions.pop(request.cookies.get("dph_session", ""), None)

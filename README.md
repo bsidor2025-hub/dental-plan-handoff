@@ -60,7 +60,7 @@ Open http://localhost:8000 and sign in as a demo user. No API key is needed: wit
 |---|---|---|
 | `DPH_EXTRACTOR` | `auto` | `auto` uses Claude if a key is set, else offline. `offline` or `claude` force one |
 | `DPH_CLAUDE_MODEL` | `claude-opus-5-5` | Model for the Claude extractor |
-| `DPH_IDLE_SECONDS` | `120` | Screen lock after inactivity |
+| `DPH_IDLE_SECONDS` | `120` | Screen lock after inactivity (paused while Dictate is listening) |
 | `DPH_DB` | `data/app.db` | SQLite file; delete it to start fresh |
 
 ## Demo walkthrough (about 5 minutes)

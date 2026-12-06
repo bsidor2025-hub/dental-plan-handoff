@@ -54,6 +54,16 @@
     rec.continuous = true;
     rec.interimResults = true;
     let listening = false;
+    let keepalive = null;
+    // Tell the server the session is in use while the dentist speaks, so it doesn't lock mid-dictation.
+    const ping = () => fetch("/keepalive", {method: "POST", credentials: "same-origin"});
+    const setListening = (on) => {
+      listening = on;
+      window.dphDictating = on;
+      clearInterval(keepalive);
+      if (on) keepalive = setInterval(ping, 30000);
+      else if (window.dphActivity) window.dphActivity();
+    };
 
     const append = (el, words) => {
       words = words.trim();
@@ -71,14 +81,17 @@
       }
       interim.textContent = pending ? "Hearing: " + pending : "";
     };
-    rec.onerror = (e) => { status.textContent = "Speech error: " + e.error; };
+    rec.onerror = (e) => {
+      status.textContent = "Speech error: " + e.error;
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") { setListening(false); btn.textContent = "🎤 Dictate"; }
+    };
     rec.onend = () => {
       // Chrome stops after a pause; keep listening until the user presses Stop.
       if (listening) { try { rec.start(); } catch (_) {} return; }
       status.textContent = "Not listening"; interim.textContent = "";
     };
     btn.addEventListener("click", () => {
-      listening = !listening;
+      setListening(!listening);
       if (listening) { rec.start(); btn.textContent = "⏹ Stop"; status.textContent = "Listening… speak the plan"; }
       else { rec.stop(); btn.textContent = "🎤 Dictate"; }
     });

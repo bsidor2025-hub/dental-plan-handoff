@@ -34,10 +34,15 @@
 <script>
   // Screen lock (NFR-02): after {{ idle_seconds }} s without activity, go to the lock screen.
   // The server enforces the same limit on every request.
+  // While Dictate is listening nobody touches the computer, so the lock pauses (window.dphDictating).
   let idle = 0;
   const reset = () => { idle = 0; };
+  window.dphActivity = reset;
   ["mousemove", "keydown", "click", "scroll"].forEach(e => addEventListener(e, reset));
-  setInterval(() => { idle += 1; if (idle >= {{ idle_seconds }}) location.href = "/login?locked=1"; }, 1000);
+  setInterval(() => {
+    if (window.dphDictating) { idle = 0; return; }
+    idle += 1; if (idle >= {{ idle_seconds }}) location.href = "/login?locked=1";
+  }, 1000);
 </script>
 {% endif %}
 </body>
